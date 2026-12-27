@@ -23,10 +23,15 @@ use srx_proto::rpc_kind::{
     CMD_WORKER_LEASE_REVOKE, CMD_WORKER_LOAD, SWARM_EVENT_PUSH, SWARM_EVENT_SUBSCRIBE,
 };
 use srx_proto::{
-    CMD_EVENTS_SUBSCRIBE, DoctorLocalResponse, EXT_TAG_IDENTITY_CTX, EXT_TAG_REQ_ID, ErrorPayload,
-    EventsSubscribeReq, ExtTlvEntry, FrameFlags, LlmEngineMode, LlmInferChunk, LlmInferRequest,
-    LlmStatusResponse, ProtoVersion, ResetQuarantineRequest, RollbackRequest, RpcEnvelope,
-    SocketPlane, SwarmEventSubscribeRequest, decode_ext_tlv, encode_ext_tlv,
+    ApprovalDecideReq, CMD_APPROVAL_DECIDE, CMD_CHAT_BACKEND_LIST, CMD_CHAT_INTERRUPT,
+    CMD_CHAT_PROMPT, CMD_CHAT_REVERT, CMD_CHAT_WORKER_CHECKPOINT, CMD_CHAT_WORKER_EVENT,
+    CMD_CHAT_WORKER_MINT_RECEIPT, CMD_CHAT_WORKER_REGISTER, CMD_EVENTS_SUBSCRIBE,
+    ChatBackendListReq, ChatInterruptReq, ChatPromptReq, ChatRevertReq, ChatWorkerCheckpointReq,
+    ChatWorkerEventReq, ChatWorkerMintReceiptReq, ChatWorkerRegisterReq, DoctorLocalResponse,
+    EXT_TAG_IDENTITY_CTX, EXT_TAG_REQ_ID, EXT_TAG_TRACE_CTX, ErrorPayload, EventsSubscribeReq,
+    ExtTlvEntry, FrameFlags, LlmEngineMode, LlmInferChunk, LlmInferRequest, LlmStatusResponse,
+    ProtoVersion, ResetQuarantineRequest, RollbackRequest, RpcEnvelope, SocketPlane,
+    SwarmEventSubscribeRequest, decode_ext_tlv, encode_ext_tlv,
 };
 #[cfg(unix)]
 use srx_proto::{
@@ -50,7 +55,13 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{Notify, OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 
 /// Maximum concurrent IPC connections accepted by `srxd` across all planes.
-pub const MAX_CONCURRENT_CONNS: usize = 64;
+pub const MAX_CONCURRENT_CONNS: usize = 72;
+/// Maximum concurrent `Client` plane connections.
+pub const MAX_CLIENT_CONNS: usize = 48;
+/// Maximum concurrent `Worker` plane connections.
+pub const MAX_WORKER_CONNS: usize = 16;
+/// Maximum concurrent `Admin` plane connections.
+pub const MAX_ADMIN_CONNS: usize = 8;
 
 /// Owner-only Windows Named Pipe SDDL protecting local `srxd` endpoints.
 pub const WINDOWS_PIPE_OWNER_SDDL: &str = "D:P(A;;GA;;;OW)";
@@ -170,16 +181,30 @@ impl Drop for ConnSlotGuard {
     }
 }
 
-fn try_acquire_conn_slot(counter: &Arc<AtomicUsize>) -> Option<ConnSlotGuard> {
+fn try_acquire_conn_slot(counter: &Arc<AtomicUsize>, max: usize) -> Option<ConnSlotGuard> {
     let mut cur = counter.load(Ordering::Relaxed);
     loop {
-        if cur >= MAX_CONCURRENT_CONNS {
+        if cur >= max {
             return None;
         }
         match counter.compare_exchange_weak(cur, cur + 1, Ordering::AcqRel, Ordering::Relaxed) {
             Ok(_) => return Some(ConnSlotGuard(Arc::clone(counter))),
             Err(next) => cur = next,
         }
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct ReqExtMeta {
+    req_id: Option<u64>,
+    trace_ctx: Option<[u8; 24]>,
+}
+
+fn plane_conn_cap(plane: SocketPlane) -> usize {
+    match plane {
+        SocketPlane::Client => MAX_CLIENT_CONNS,
+        SocketPlane::Worker => MAX_WORKER_CONNS,
+        SocketPlane::Admin => MAX_ADMIN_CONNS,
     }
 }
 
@@ -259,6 +284,9 @@ pub async fn serve_daemon(
     let worker_listener = bind_private_socket(&runtime.worker_sock)?;
     let admin_listener = bind_private_socket(&runtime.admin_sock)?;
     let active_conns = Arc::new(AtomicUsize::new(0));
+    let client_conns = Arc::new(AtomicUsize::new(0));
+    let worker_conns = Arc::new(AtomicUsize::new(0));
+    let admin_conns = Arc::new(AtomicUsize::new(0));
     let relay = Arc::new(RelayState::new());
 
     let tick_runtime = Arc::clone(&runtime);
@@ -298,6 +326,7 @@ pub async fn serve_daemon(
                         Arc::clone(&relay),
                         Arc::clone(&shutdown_notify),
                         Arc::clone(&active_conns),
+                        Arc::clone(&client_conns),
                     );
                 }
             }
@@ -310,6 +339,7 @@ pub async fn serve_daemon(
                         Arc::clone(&relay),
                         Arc::clone(&shutdown_notify),
                         Arc::clone(&active_conns),
+                        Arc::clone(&worker_conns),
                     );
                 }
             }
@@ -322,6 +352,7 @@ pub async fn serve_daemon(
                         Arc::clone(&relay),
                         Arc::clone(&shutdown_notify),
                         Arc::clone(&active_conns),
+                        Arc::clone(&admin_conns),
                     );
                 }
             }
@@ -403,8 +434,12 @@ fn spawn_conn(
     relay: Arc<RelayState>,
     shutdown_notify: Arc<Notify>,
     active_conns: Arc<AtomicUsize>,
+    plane_conns: Arc<AtomicUsize>,
 ) {
-    let Some(slot) = try_acquire_conn_slot(&active_conns) else {
+    let Some(slot) = try_acquire_conn_slot(&active_conns, MAX_CONCURRENT_CONNS) else {
+        return;
+    };
+    let Some(plane_slot) = try_acquire_conn_slot(&plane_conns, plane_conn_cap(plane)) else {
         return;
     };
     runtime
@@ -413,6 +448,7 @@ fn spawn_conn(
     let conn_id = relay.alloc_conn_id();
     tokio::spawn(async move {
         let _slot = slot;
+        let _plane_slot = plane_slot;
         let res = match plane {
             SocketPlane::Worker => {
                 handle_worker_connection(stream, conn_id, runtime, relay, shutdown_notify).await
@@ -803,10 +839,352 @@ fn dispatch_inbound(
             handle_llm_serve_reply(proto_ver, flags, env, &runtime, &relay, permit).await;
             return;
         }
+        // Replies coming from registered `srx-agent worker` route through ChatSpineState.
+        if plane == SocketPlane::Worker
+            && flags.contains(FrameFlags::RESPONSE)
+            && runtime.chat.complete_worker_reply(conn_id, flags, &env)
+        {
+            return;
+        }
         let _permit = permit;
 
-        let orig_req_id = extract_req_id(&env.ext_bytes);
+        let req_meta = extract_req_meta(&env.ext_bytes);
+        let orig_req_id = req_meta.req_id;
         match env.kind {
+            CMD_CHAT_WORKER_REGISTER => {
+                if plane != SocketPlane::Worker {
+                    send_err_meta(
+                        &out_tx,
+                        proto_ver,
+                        env.kind,
+                        req_meta,
+                        "unauthorized_plane",
+                        "CMD_CHAT_WORKER_REGISTER requires Worker plane",
+                    )
+                    .await;
+                    return;
+                }
+                match serde_json::from_slice::<ChatWorkerRegisterReq>(&env.body_bytes) {
+                    Ok(req) => {
+                        match runtime
+                            .chat
+                            .register_worker(conn_id, peer_pid, out_tx.clone(), &req)
+                        {
+                            Ok(resp) => {
+                                send_json_meta(&out_tx, proto_ver, env.kind, req_meta, &resp).await;
+                            }
+                            Err(err) => {
+                                send_err_meta(
+                                    &out_tx,
+                                    proto_ver,
+                                    env.kind,
+                                    req_meta,
+                                    "bad_request",
+                                    &err.to_string(),
+                                )
+                                .await;
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        send_err_meta(
+                            &out_tx,
+                            proto_ver,
+                            env.kind,
+                            req_meta,
+                            "bad_request",
+                            &format!("invalid ChatWorkerRegisterReq: {err}"),
+                        )
+                        .await;
+                    }
+                }
+            }
+            CMD_CHAT_WORKER_EVENT => {
+                if plane != SocketPlane::Worker {
+                    send_err_meta(
+                        &out_tx,
+                        proto_ver,
+                        env.kind,
+                        req_meta,
+                        "unauthorized_plane",
+                        "CMD_CHAT_WORKER_EVENT requires Worker plane",
+                    )
+                    .await;
+                    return;
+                }
+                match serde_json::from_slice::<ChatWorkerEventReq>(&env.body_bytes) {
+                    Ok(req) => match runtime.chat.handle_worker_event(&runtime, &req) {
+                        Ok(resp) => {
+                            send_json_meta(&out_tx, proto_ver, env.kind, req_meta, &resp).await;
+                        }
+                        Err(err) => {
+                            send_err_meta(
+                                &out_tx,
+                                proto_ver,
+                                env.kind,
+                                req_meta,
+                                "bad_request",
+                                &err.to_string(),
+                            )
+                            .await;
+                        }
+                    },
+                    Err(err) => {
+                        send_err_meta(
+                            &out_tx,
+                            proto_ver,
+                            env.kind,
+                            req_meta,
+                            "bad_request",
+                            &format!("invalid ChatWorkerEventReq: {err}"),
+                        )
+                        .await;
+                    }
+                }
+            }
+            CMD_CHAT_WORKER_CHECKPOINT => {
+                if plane != SocketPlane::Worker {
+                    send_err_meta(
+                        &out_tx,
+                        proto_ver,
+                        env.kind,
+                        req_meta,
+                        "unauthorized_plane",
+                        "CMD_CHAT_WORKER_CHECKPOINT requires Worker plane",
+                    )
+                    .await;
+                    return;
+                }
+                match serde_json::from_slice::<ChatWorkerCheckpointReq>(&env.body_bytes) {
+                    Ok(req) => match runtime.chat.handle_worker_checkpoint(&runtime, &req) {
+                        Ok(resp) => {
+                            send_json_meta(&out_tx, proto_ver, env.kind, req_meta, &resp).await;
+                        }
+                        Err(err) => {
+                            send_err_meta(
+                                &out_tx,
+                                proto_ver,
+                                env.kind,
+                                req_meta,
+                                "bad_request",
+                                &err.to_string(),
+                            )
+                            .await;
+                        }
+                    },
+                    Err(err) => {
+                        send_err_meta(
+                            &out_tx,
+                            proto_ver,
+                            env.kind,
+                            req_meta,
+                            "bad_request",
+                            &format!("invalid ChatWorkerCheckpointReq: {err}"),
+                        )
+                        .await;
+                    }
+                }
+            }
+            CMD_CHAT_WORKER_MINT_RECEIPT => {
+                if plane != SocketPlane::Worker {
+                    send_err_meta(
+                        &out_tx,
+                        proto_ver,
+                        env.kind,
+                        req_meta,
+                        "unauthorized_plane",
+                        "CMD_CHAT_WORKER_MINT_RECEIPT requires Worker plane",
+                    )
+                    .await;
+                    return;
+                }
+                match serde_json::from_slice::<ChatWorkerMintReceiptReq>(&env.body_bytes) {
+                    Ok(req) => match runtime.chat.handle_worker_mint_receipt(&req) {
+                        Ok(resp) => {
+                            send_json_meta(&out_tx, proto_ver, env.kind, req_meta, &resp).await;
+                        }
+                        Err(err) => {
+                            send_err_meta(
+                                &out_tx,
+                                proto_ver,
+                                env.kind,
+                                req_meta,
+                                "bad_request",
+                                &err.to_string(),
+                            )
+                            .await;
+                        }
+                    },
+                    Err(err) => {
+                        send_err_meta(
+                            &out_tx,
+                            proto_ver,
+                            env.kind,
+                            req_meta,
+                            "bad_request",
+                            &format!("invalid ChatWorkerMintReceiptReq: {err}"),
+                        )
+                        .await;
+                    }
+                }
+            }
+            CMD_CHAT_BACKEND_LIST => {
+                let req = if env.body_bytes.is_empty() {
+                    ChatBackendListReq::default()
+                } else {
+                    match serde_json::from_slice::<ChatBackendListReq>(&env.body_bytes) {
+                        Ok(r) => r,
+                        Err(err) => {
+                            send_err_meta(
+                                &out_tx,
+                                proto_ver,
+                                env.kind,
+                                req_meta,
+                                "bad_request",
+                                &format!("invalid ChatBackendListReq: {err}"),
+                            )
+                            .await;
+                            return;
+                        }
+                    }
+                };
+                let resp = crate::chat::list_chat_backends(
+                    &runtime.chat.backend_cache,
+                    runtime.axes.egress,
+                    &req,
+                )
+                .await;
+                send_json_meta(&out_tx, proto_ver, env.kind, req_meta, &resp).await;
+            }
+            CMD_CHAT_PROMPT => {
+                let Ok(req) = serde_json::from_slice::<ChatPromptReq>(&env.body_bytes) else {
+                    send_err_meta(
+                        &out_tx,
+                        proto_ver,
+                        env.kind,
+                        req_meta,
+                        "bad_request",
+                        "invalid ChatPromptReq",
+                    )
+                    .await;
+                    return;
+                };
+                match runtime.chat.handle_live_chat_prompt(&runtime, &req).await {
+                    Ok(resp) => send_json_meta(&out_tx, proto_ver, env.kind, req_meta, &resp).await,
+                    Err(err) => {
+                        send_err_meta(
+                            &out_tx,
+                            proto_ver,
+                            env.kind,
+                            req_meta,
+                            "bad_request",
+                            &err.to_string(),
+                        )
+                        .await;
+                    }
+                }
+            }
+            CMD_CHAT_INTERRUPT => {
+                let Ok(req) = serde_json::from_slice::<ChatInterruptReq>(&env.body_bytes) else {
+                    send_err_meta(
+                        &out_tx,
+                        proto_ver,
+                        env.kind,
+                        req_meta,
+                        "bad_request",
+                        "invalid ChatInterruptReq",
+                    )
+                    .await;
+                    return;
+                };
+                match runtime
+                    .chat
+                    .handle_chat_interrupt_live(&runtime, &req)
+                    .await
+                {
+                    Ok(interrupted) => {
+                        send_json_meta(
+                            &out_tx,
+                            proto_ver,
+                            env.kind,
+                            req_meta,
+                            &serde_json::json!({ "interrupted": interrupted }),
+                        )
+                        .await;
+                    }
+                    Err(err) => {
+                        send_err_meta(
+                            &out_tx,
+                            proto_ver,
+                            env.kind,
+                            req_meta,
+                            "bad_request",
+                            &err.to_string(),
+                        )
+                        .await;
+                    }
+                }
+            }
+            CMD_CHAT_REVERT => {
+                let Ok(req) = serde_json::from_slice::<ChatRevertReq>(&env.body_bytes) else {
+                    send_err_meta(
+                        &out_tx,
+                        proto_ver,
+                        env.kind,
+                        req_meta,
+                        "bad_request",
+                        "invalid ChatRevertReq",
+                    )
+                    .await;
+                    return;
+                };
+                match crate::chat::handle_live_chat_revert(&runtime, &req).await {
+                    Ok(resp) => send_json_meta(&out_tx, proto_ver, env.kind, req_meta, &resp).await,
+                    Err(err) => {
+                        send_err_meta(
+                            &out_tx,
+                            proto_ver,
+                            env.kind,
+                            req_meta,
+                            "bad_request",
+                            &err.to_string(),
+                        )
+                        .await;
+                    }
+                }
+            }
+            CMD_APPROVAL_DECIDE => {
+                let Ok(req) = serde_json::from_slice::<ApprovalDecideReq>(&env.body_bytes) else {
+                    send_err_meta(
+                        &out_tx,
+                        proto_ver,
+                        env.kind,
+                        req_meta,
+                        "bad_request",
+                        "invalid ApprovalDecideReq",
+                    )
+                    .await;
+                    return;
+                };
+                match runtime
+                    .chat
+                    .handle_approval_decide_routed(&runtime, &req)
+                    .await
+                {
+                    Ok(resp) => send_json_meta(&out_tx, proto_ver, env.kind, req_meta, &resp).await,
+                    Err(err) => {
+                        send_err_meta(
+                            &out_tx,
+                            proto_ver,
+                            env.kind,
+                            req_meta,
+                            "bad_request",
+                            &err.to_string(),
+                        )
+                        .await;
+                    }
+                }
+            }
             CMD_LLM_REGISTER => {
                 if plane != SocketPlane::Worker {
                     send_err(
@@ -1527,16 +1905,19 @@ fn dispatch_inbound(
                     .await;
                     return;
                 };
-                let (backlog, mut rx, resync_required) =
-                    runtime.subscribe_daemon_events(req.last_seq, &req.topics);
-                send_json(
+                let mut sub =
+                    runtime
+                        .chat
+                        .events
+                        .subscribe(req.last_seq, req.topics, req.session_id);
+                send_json_meta(
                     &out_tx,
                     proto_ver,
                     env.kind,
-                    orig_req_id,
+                    req_meta,
                     &serde_json::json!({
                         "subscribed": true,
-                        "resync_required": resync_required,
+                        "resync_required": sub.resync_required,
                     }),
                 )
                 .await;
@@ -1544,7 +1925,7 @@ fn dispatch_inbound(
                 let push_tx = out_tx.clone();
                 let push_shutdown = Arc::clone(&shutdown_notify);
                 let push_conn_closed = Arc::clone(&conn_closed);
-                let topic_filter = req.topics;
+                let push_bus = Arc::clone(&runtime.chat.events);
                 tokio::spawn(async move {
                     let _sub_permit = sub_permit;
                     let closed_fut = push_conn_closed.notified();
@@ -1553,7 +1934,7 @@ fn dispatch_inbound(
                         return;
                     }
                     let mut last_seq = req.last_seq;
-                    for ev in backlog {
+                    for ev in sub.backlog {
                         if ev.seq <= last_seq {
                             continue;
                         }
@@ -1569,7 +1950,12 @@ fn dispatch_inbound(
                                 ext_bytes: Vec::new(),
                             },
                         }) {
-                            Ok(()) | Err(mpsc::error::TrySendError::Full(_)) => last_seq = ev.seq,
+                            Ok(()) => last_seq = ev.seq,
+                            Err(mpsc::error::TrySendError::Full(_)) => {
+                                sub.pending_snapshot_reset
+                                    .store(true, std::sync::atomic::Ordering::Release);
+                                break;
+                            }
                             Err(mpsc::error::TrySendError::Closed(_)) => return,
                         }
                     }
@@ -1577,21 +1963,74 @@ fn dispatch_inbound(
                         if push_tx.is_closed() {
                             break;
                         }
+                        if sub
+                            .pending_snapshot_reset
+                            .load(std::sync::atomic::Ordering::Acquire)
+                        {
+                            let reset = push_bus.snapshot_reset_frame("event_stream_lagged");
+                            if let Ok(body_bytes) = serde_json::to_vec(&reset) {
+                                match push_tx.try_send(OutboundFrame {
+                                    flags: FrameFlags::empty(),
+                                    env: RpcEnvelope {
+                                        proto_version: proto_ver,
+                                        kind: CMD_EVENTS_SUBSCRIBE,
+                                        body_bytes,
+                                        ext_bytes: Vec::new(),
+                                    },
+                                }) {
+                                    Ok(()) => {
+                                        sub.pending_snapshot_reset
+                                            .store(false, std::sync::atomic::Ordering::Release);
+                                    }
+                                    Err(mpsc::error::TrySendError::Full(_)) => {}
+                                    Err(mpsc::error::TrySendError::Closed(_)) => break,
+                                }
+                            }
+                        }
                         tokio::select! {
                             _ = push_shutdown.notified() => break,
                             _ = &mut closed_fut => break,
-                            res = rx.recv() => {
+                            ctrl = sub.control_rx.recv() => {
+                                let Some(ev) = ctrl else {
+                                    break;
+                                };
+                                if ev.seq <= last_seq {
+                                    continue;
+                                }
+                                let Ok(body_bytes) = serde_json::to_vec(&ev) else {
+                                    continue;
+                                };
+                                match push_tx.try_send(OutboundFrame {
+                                    flags: FrameFlags::empty(),
+                                    env: RpcEnvelope {
+                                        proto_version: proto_ver,
+                                        kind: CMD_EVENTS_SUBSCRIBE,
+                                        body_bytes,
+                                        ext_bytes: Vec::new(),
+                                    },
+                                }) {
+                                    Ok(()) => last_seq = ev.seq,
+                                    Err(mpsc::error::TrySendError::Full(_)) => {
+                                        sub.pending_snapshot_reset
+                                            .store(true, std::sync::atomic::Ordering::Release);
+                                    }
+                                    Err(mpsc::error::TrySendError::Closed(_)) => break,
+                                }
+                            }
+                            res = sub.delta_rx.recv() => {
                                 match res {
                                     Ok(ev) => {
                                         if ev.seq <= last_seq {
                                             continue;
                                         }
-                                        if !topic_filter.is_empty()
-                                            && !topic_filter.iter().any(|t| t == &ev.topic)
-                                        {
+                                        if !crate::chat::ChatEventBus::matches(
+                                            &ev,
+                                            &sub.topics,
+                                            sub.session_id.as_deref(),
+                                        ) {
                                             continue;
                                         }
-                                        let Ok(body_bytes) = serde_json::to_vec(&ev) else {
+                                        let Ok(body_bytes) = serde_json::to_vec(ev.as_ref()) else {
                                             continue;
                                         };
                                         match push_tx.try_send(OutboundFrame {
@@ -1603,13 +2042,18 @@ fn dispatch_inbound(
                                                 ext_bytes: Vec::new(),
                                             },
                                         }) {
-                                            Ok(()) | Err(mpsc::error::TrySendError::Full(_)) => {
-                                                last_seq = ev.seq;
+                                            Ok(()) => last_seq = ev.seq,
+                                            Err(mpsc::error::TrySendError::Full(_)) => {
+                                                sub.pending_snapshot_reset
+                                                    .store(true, std::sync::atomic::Ordering::Release);
                                             }
                                             Err(mpsc::error::TrySendError::Closed(_)) => break,
                                         }
                                     }
-                                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                                        sub.pending_snapshot_reset
+                                            .store(true, std::sync::atomic::Ordering::Release);
+                                    }
                                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                                 }
                             }
@@ -1906,15 +2350,16 @@ async fn run_sync_rpc(
     shutdown_notify: &Arc<Notify>,
 ) {
     let kind = env.kind;
+    let req_meta = extract_req_meta(&env.ext_bytes);
     if matches!(plane, SocketPlane::Client | SocketPlane::Admin)
         && let Err(err) =
             crate::identity::validate_identity_ctx_tlv(&runtime.config.state_dir, &env.ext_bytes)
     {
-        send_err(
+        send_err_meta(
             out_tx,
             proto_ver,
             kind,
-            orig_req_id,
+            req_meta,
             "bad_request",
             &err.to_string(),
         )
@@ -1925,11 +2370,11 @@ async fn run_sync_rpc(
         .acquire_owned()
         .await
     else {
-        send_err(
+        send_err_meta(
             out_tx,
             proto_ver,
             kind,
-            orig_req_id,
+            req_meta,
             "rpc_error",
             "daemon is shutting down",
         )
@@ -1953,7 +2398,7 @@ async fn run_sync_rpc(
                         proto_version: proto_ver,
                         kind,
                         body_bytes,
-                        ext_bytes: encode_opt_req_id(orig_req_id),
+                        ext_bytes: encode_resp_ext(req_meta),
                     },
                 })
                 .await;
@@ -1967,9 +2412,10 @@ async fn run_sync_rpc(
                 DaemonError::BadRequest(_) => "bad_request",
                 _ => "rpc_error",
             };
-            send_err(out_tx, proto_ver, kind, orig_req_id, code, &err.to_string()).await;
+            send_err_meta(out_tx, proto_ver, kind, req_meta, code, &err.to_string()).await;
         }
     }
+    let _ = orig_req_id;
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3144,6 +3590,7 @@ async fn cancel_stalled_stream(relay: &RelayState, stream_relay_id: u64) {
 }
 
 async fn on_peer_disconnect(conn_id: u64, runtime: &Arc<DaemonRuntime>, relay: &Arc<RelayState>) {
+    runtime.chat.on_worker_disconnect(runtime, conn_id).await;
     let (was_llm_serve, waiters_to_fail, cancel_stream_ids, serve_tx) = {
         let Ok(mut guard) = relay.maps.lock() else {
             return;
@@ -3234,26 +3681,112 @@ fn evict_relay(relay: &RelayState, relay_id: u64) -> bool {
     true
 }
 
-fn extract_req_id(ext_bytes: &[u8]) -> Option<u64> {
+fn extract_req_meta(ext_bytes: &[u8]) -> ReqExtMeta {
     if ext_bytes.is_empty() {
-        return None;
+        return ReqExtMeta::default();
     }
-    let entries = decode_ext_tlv(ext_bytes, &[EXT_TAG_REQ_ID, EXT_TAG_IDENTITY_CTX]).ok()?;
-    let entry = entries.into_iter().find(|e| e.tag == EXT_TAG_REQ_ID)?;
-    let arr: [u8; 8] = entry.value.as_slice().try_into().ok()?;
-    Some(u64::from_le_bytes(arr))
+    let Ok(entries) = decode_ext_tlv(
+        ext_bytes,
+        &[EXT_TAG_REQ_ID, EXT_TAG_IDENTITY_CTX, EXT_TAG_TRACE_CTX],
+    ) else {
+        return ReqExtMeta::default();
+    };
+    let mut meta = ReqExtMeta::default();
+    for entry in entries {
+        if entry.tag == EXT_TAG_REQ_ID && entry.value.len() == 8 {
+            if let Ok(arr) = entry.value.as_slice().try_into() {
+                meta.req_id = Some(u64::from_le_bytes(arr));
+            }
+        } else if entry.tag == EXT_TAG_TRACE_CTX
+            && entry.value.len() == 24
+            && let Ok(arr) = entry.value.as_slice().try_into()
+        {
+            meta.trace_ctx = Some(arr);
+        }
+    }
+    meta
 }
 
-fn encode_opt_req_id(req_id: Option<u64>) -> Vec<u8> {
-    match req_id {
-        Some(id) => encode_ext_tlv(&[ExtTlvEntry {
+fn extract_req_id(ext_bytes: &[u8]) -> Option<u64> {
+    extract_req_meta(ext_bytes).req_id
+}
+
+fn encode_resp_ext(meta: ReqExtMeta) -> Vec<u8> {
+    let mut entries = Vec::new();
+    // EXT_TLV tags must stay sorted strictly ascending (`EXT_TAG_TRACE_CTX` 0x0001 < `EXT_TAG_REQ_ID` 0x0002).
+    if let Some(trace) = meta.trace_ctx {
+        entries.push(ExtTlvEntry {
+            tag: EXT_TAG_TRACE_CTX,
+            flags: 0,
+            value: trace.to_vec(),
+        });
+    }
+    if let Some(id) = meta.req_id {
+        entries.push(ExtTlvEntry {
             tag: EXT_TAG_REQ_ID,
             flags: 0,
             value: id.to_le_bytes().to_vec(),
-        }])
-        .unwrap_or_default(),
-        None => Vec::new(),
+        });
     }
+    if entries.is_empty() {
+        Vec::new()
+    } else {
+        encode_ext_tlv(&entries).unwrap_or_default()
+    }
+}
+
+fn encode_opt_req_id(req_id: Option<u64>) -> Vec<u8> {
+    encode_resp_ext(ReqExtMeta {
+        req_id,
+        trace_ctx: None,
+    })
+}
+
+async fn send_json_meta<T: Serialize>(
+    tx: &mpsc::Sender<OutboundFrame>,
+    proto_ver: ProtoVersion,
+    kind: u16,
+    meta: ReqExtMeta,
+    val: &T,
+) {
+    let body_bytes = serde_json::to_vec(val).unwrap_or_default();
+    let _ = tx
+        .send(OutboundFrame {
+            flags: FrameFlags::RESPONSE,
+            env: RpcEnvelope {
+                proto_version: proto_ver,
+                kind,
+                body_bytes,
+                ext_bytes: encode_resp_ext(meta),
+            },
+        })
+        .await;
+}
+
+async fn send_err_meta(
+    tx: &mpsc::Sender<OutboundFrame>,
+    proto_ver: ProtoVersion,
+    kind: u16,
+    meta: ReqExtMeta,
+    code: &str,
+    message: &str,
+) {
+    let body_bytes = serde_json::to_vec(&ErrorPayload {
+        code: code.to_owned(),
+        message: message.to_owned(),
+    })
+    .unwrap_or_default();
+    let _ = tx
+        .send(OutboundFrame {
+            flags: FrameFlags::RESPONSE | FrameFlags::ERROR,
+            env: RpcEnvelope {
+                proto_version: proto_ver,
+                kind,
+                body_bytes,
+                ext_bytes: encode_resp_ext(meta),
+            },
+        })
+        .await;
 }
 
 async fn send_postcard<T: Serialize>(

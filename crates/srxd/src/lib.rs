@@ -6,6 +6,7 @@
 pub mod antigravity;
 pub mod blob;
 pub mod bots;
+pub mod chat;
 pub mod collab;
 pub mod delta;
 pub mod identity;
@@ -1118,6 +1119,7 @@ pub struct DaemonRuntime {
     active_plugin_slots: Mutex<BTreeMap<(String, String), srx_proto::UiSlotTree>>,
     pub(crate) subagents: Mutex<Vec<antigravity::SubagentEntry>>,
     pub blob: Arc<blob::BlobRuntime>,
+    pub chat: Arc<chat::ChatSpineState>,
     proximity: Mutex<proximity::ProximitySupervisor>,
     mesh_sup: Mutex<mesh::MeshSupervisor>,
     pub(crate) ptc: Arc<ptc::PtcSupervisor>,
@@ -1371,6 +1373,7 @@ impl DaemonRuntime {
         let audit_path = config.state_dir.join("srx-audit.db");
         let kernel_db =
             KernelStore::open(&kernel_path).map_err(|e| DaemonError::Store(e.to_string()))?;
+        let _ = kernel_db.reconcile_chat_turns_on_startup(SystemClock.now_ns());
         let audit_db = AuditStore::open(&audit_path, BreakerConfig::default())
             .map_err(|e| DaemonError::Store(e.to_string()))?;
         let (head_seq, _) = audit_db
@@ -1541,6 +1544,7 @@ impl DaemonRuntime {
             active_plugin_slots: Mutex::new(BTreeMap::new()),
             subagents: Mutex::new(Vec::new()),
             blob,
+            chat: Arc::new(chat::ChatSpineState::new()),
             proximity: Mutex::new(proximity::ProximitySupervisor::new()),
             mesh_sup: Mutex::new(mesh_sup),
             ptc: Arc::new(ptc::PtcSupervisor::new(srx_kernel::PtcConfig::default())),
@@ -1570,8 +1574,9 @@ impl DaemonRuntime {
         rev
     }
 
-    /// Publishes one event into the `256`-event ring and broadcast hub for `CMD_EVENTS_SUBSCRIBE` (`0x00CE`).
+    /// Publishes one event into the `256`-event ring and dual control/delta hub for `CMD_EVENTS_SUBSCRIBE` (`0x00CE`).
     pub fn publish_daemon_event(&self, topic: &str, payload_json: String) -> u64 {
+        let _ = self.chat.events.publish(topic, payload_json.clone());
         const MAX_RECENT_DAEMON_EVENTS: usize = 256;
         let mut recent = self.events_recent.lock().ok();
         let seq = self
@@ -2214,7 +2219,8 @@ impl DaemonRuntime {
             | CapFlags::PTC_V2.bits()
             | CapFlags::INLINE_EDIT_V1.bits()
             | CapFlags::MORPH_FIDELITY_V2.bits()
-            | CapFlags::ROAM_PARITY_V1.bits(),
+            | CapFlags::ROAM_PARITY_V1.bits()
+            | CapFlags::CHAT_STREAM_V1.bits(),
     );
 
     /// Evaluates the two-step greeting for local IPC connections using [`Self::DAEMON_SUPPORTED_CAPS`].
@@ -2568,7 +2574,7 @@ impl DaemonRuntime {
                 self.pty_mgr.kill(&req)?;
                 Ok((b"{\"killed\":true}".to_vec(), false))
             }
-            CMD_APPROVAL_LIST => encode_json(&self.orch.approval_list()?),
+            CMD_APPROVAL_LIST => encode_json(&self.chat.handle_approval_list_merged(self)?),
             CMD_APPROVAL_DECIDE => {
                 let req: ApprovalDecideReq = decode_json(&env.body_bytes)?;
                 encode_json(&self.orch.approval_decide(&req)?)
@@ -4011,8 +4017,8 @@ impl DaemonRuntime {
                 encode_json(&self.handle_chat_session_update(&req)?)
             }
             CMD_CHAT_SESSION_GET => {
-                let req: srx_proto::ChatSessionIdReq = decode_json(&env.body_bytes)?;
-                encode_json(&self.handle_chat_session_get(&req)?)
+                let req: srx_proto::ChatSessionGetReq = decode_json(&env.body_bytes)?;
+                encode_json(&self.handle_chat_session_get_paginated(&req)?)
             }
             CMD_CHAT_SESSION_DELETE => {
                 let req: srx_proto::ChatSessionIdReq = decode_json(&env.body_bytes)?;

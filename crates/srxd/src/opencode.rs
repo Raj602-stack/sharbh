@@ -10,10 +10,11 @@ use srx_kernel::{AuditCategory, AuditOutboxEntry, OutboxSeq};
 use srx_policy::{LinearSecretMatcher, SecretMatcher};
 use srx_proto::{
     ApprovalDecideReq, ApprovalDecideResp, ApprovalDecideSignedReq, AuthAccountSummaryDto,
-    AuthProviderReq, AuthProviderResp, ChatCompactReq, ChatCompactResp, ChatInboxCancelReq,
-    ChatInboxItemDto, ChatNodeRecord, ChatPromptReq, ChatPromptResp, ChatRevertReq, ChatRevertResp,
-    ChatSessionCreateReq, ChatSessionDetailResp, ChatSessionExportResp, ChatSessionIdReq,
-    ChatSessionMoveReq, ChatSessionRecord, ChatSessionUpdateReq, DiffCommentAddReq,
+    AuthProviderReq, AuthProviderResp, ChatCompactReq, ChatCompactResp, ChatErrorCode,
+    ChatInboxCancelReq, ChatInboxItemDto, ChatNodeRecord, ChatPromptReq, ChatPromptResp,
+    ChatRevertReq, ChatRevertResp, ChatSessionCreateReq, ChatSessionDetailResp,
+    ChatSessionExportResp, ChatSessionGetReq, ChatSessionIdReq, ChatSessionMoveReq,
+    ChatSessionRecord, ChatSessionUpdateReq, ChatTurnSummaryDto, DiffCommentAddReq,
     DiffCommentListReq, DiffCommentRecord, DiffCommentResolveReq, DiffCommentResolveResp,
     InboxDeliveryMode, MachineManageReq, MachineRecord, PairExchangeReq, PairExchangeResp,
     PinSyncAction, PinSyncReq, PinSyncResp, PushClearReq, PushRegisterReq, RevertPhaseDto,
@@ -512,6 +513,63 @@ impl DaemonRuntime {
         }
     }
 
+    pub(crate) fn to_chat_node_record_pub(&self, row: SessionNodeRow) -> ChatNodeRecord {
+        self.to_chat_node_record(row)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn append_live_turn_nodes(
+        &self,
+        sid: [u8; 16],
+        turn_index: u32,
+        prompt_text: &str,
+        assistant_text: &str,
+        reasoning: Option<&str>,
+        model_id: &str,
+        now_ns: i64,
+    ) -> Result<(), DaemonError> {
+        let user_payload = StoredNodePayload {
+            role: "user".to_owned(),
+            content: scrub_text(prompt_text),
+            model_id: Some(model_id.to_owned()),
+            reasoning: None,
+        };
+        let asst_payload = StoredNodePayload {
+            role: "assistant".to_owned(),
+            content: scrub_text(assistant_text),
+            model_id: Some(model_id.to_owned()),
+            reasoning: reasoning.map(scrub_text),
+        };
+        let user_cas = self.write_chat_cas(&user_payload)?;
+        let asst_cas = self.write_chat_cas(&asst_payload)?;
+        let user_nid = *uuid::Uuid::now_v7().as_bytes();
+        let asst_nid = *uuid::Uuid::now_v7().as_bytes();
+        let db = self
+            .kernel_db
+            .lock()
+            .map_err(|_| DaemonError::Store("kernel_db lock poisoned".to_owned()))?;
+        let parent_nid = db
+            .list_session_nodes(sid)
+            .ok()
+            .and_then(|rows| rows.last().map(|r| r.node_id));
+        db.append_session_node(
+            user_nid, sid, parent_nid, turn_index, 1, false, user_cas, now_ns,
+        )
+        .map_err(|e| DaemonError::Store(e.to_string()))?;
+        db.append_session_node(
+            asst_nid,
+            sid,
+            Some(user_nid),
+            turn_index,
+            1,
+            false,
+            asst_cas,
+            now_ns.saturating_add(1),
+        )
+        .map_err(|e| DaemonError::Store(e.to_string()))?;
+        Ok(())
+    }
+
     fn to_chat_node_record(&self, row: SessionNodeRow) -> ChatNodeRecord {
         let payload = self.read_chat_cas(&row.payload_cas);
         ChatNodeRecord {
@@ -568,10 +626,16 @@ impl DaemonRuntime {
             None
         };
         let repo_id = req
-            .repo_id
+            .worktree_root
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
+            .or_else(|| {
+                req.repo_id
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+            })
             .map(ToOwned::to_owned)
             .or_else(|| parent_row.as_ref().map(|p| p.repo_id.clone()))
             .unwrap_or_else(|| self.config.workspace_root.to_string_lossy().into_owned());
@@ -712,8 +776,21 @@ impl DaemonRuntime {
         &self,
         req: &ChatSessionIdReq,
     ) -> Result<ChatSessionDetailResp, DaemonError> {
+        self.handle_chat_session_get_paginated(&ChatSessionGetReq {
+            session_id: req.session_id.clone(),
+            before_turn: None,
+            limit: None,
+        })
+    }
+
+    /// Returns a paginated chat session view bounded to `48 KiB` inline (`CMD_CHAT_SESSION_GET`).
+    pub fn handle_chat_session_get_paginated(
+        &self,
+        req: &ChatSessionGetReq,
+    ) -> Result<ChatSessionDetailResp, DaemonError> {
+        const MAX_INLINE_DETAIL_BYTES: usize = 48 * 1024;
         let sid = parse_uuid16(&req.session_id, "session_id")?;
-        let (sess_row, node_rows, inbox_rows) = {
+        let (sess_row, node_rows, inbox_rows, active_row) = {
             let db = self
                 .kernel_db
                 .lock()
@@ -730,12 +807,72 @@ impl DaemonRuntime {
             let inbox = db
                 .list_session_inbox(sid, false)
                 .map_err(|e| DaemonError::Store(e.to_string()))?;
-            (sess, nodes, inbox)
+            let active = db
+                .get_active_chat_turn(sid)
+                .map_err(|e| DaemonError::Store(e.to_string()))?;
+            (sess, nodes, inbox, active)
         };
-        let nodes = node_rows
-            .into_iter()
-            .map(|r| self.to_chat_node_record(r))
-            .collect();
+        let filtered: Vec<_> = match req.before_turn {
+            Some(max_t) => node_rows
+                .into_iter()
+                .filter(|r| r.turn_index < max_t)
+                .collect(),
+            None => node_rows,
+        };
+        let limit = req
+            .limit
+            .map(|l| usize::try_from(l).unwrap_or(usize::MAX).max(1));
+        let mut nodes_rev = Vec::new();
+        let mut has_more = false;
+        let mut byte_budget = 0usize;
+        for row in filtered.into_iter().rev() {
+            if let Some(lim) = limit
+                && nodes_rev.len() >= lim
+            {
+                has_more = true;
+                break;
+            }
+            let mut rec = self.to_chat_node_record(row);
+            let approx = rec.content.len() + rec.reasoning.as_ref().map_or(0, String::len) + 128;
+            if !nodes_rev.is_empty() && byte_budget.saturating_add(approx) > MAX_INLINE_DETAIL_BYTES
+            {
+                has_more = true;
+                break;
+            }
+            if rec.content.len() > MAX_INLINE_DETAIL_BYTES {
+                let mut cut = MAX_INLINE_DETAIL_BYTES;
+                while cut > 0 && !rec.content.is_char_boundary(cut) {
+                    cut -= 1;
+                }
+                rec.content.truncate(cut);
+                rec.cas_truncated = true;
+            }
+            byte_budget = byte_budget.saturating_add(approx);
+            nodes_rev.push(rec);
+        }
+        nodes_rev.reverse();
+        let next_before_turn = if has_more {
+            nodes_rev.first().map(|n| n.turn_index)
+        } else {
+            None
+        };
+        let active_turn = active_row.map(|r| ChatTurnSummaryDto {
+            turn_id: uuid::Uuid::from_bytes(r.turn_id).to_string(),
+            session_id: uuid::Uuid::from_bytes(r.session_id).to_string(),
+            turn_index: r.turn_index,
+            state: r.state.as_str().to_owned(),
+            error_code: r
+                .error_code
+                .as_deref()
+                .and_then(|s| serde_json::from_str::<ChatErrorCode>(&format!("\"{s}\"")).ok()),
+            backend_kind: r.backend_kind,
+            model_id: r.model_id,
+            pending_approval_id: r
+                .pending_approval_id
+                .map(|id| uuid::Uuid::from_bytes(id).to_string()),
+            created_ns: r.created_ns,
+            updated_ns: r.updated_ns,
+        });
         let inbox = inbox_rows
             .into_iter()
             .map(|r| ChatInboxItemDto {
@@ -750,11 +887,11 @@ impl DaemonRuntime {
             .collect();
         Ok(ChatSessionDetailResp {
             session: to_session_record(sess_row),
-            nodes,
+            nodes: nodes_rev,
             inbox,
-            has_more: false,
-            next_before_turn: None,
-            active_turn: None,
+            has_more,
+            next_before_turn,
+            active_turn,
         })
     }
 

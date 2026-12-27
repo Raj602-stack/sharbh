@@ -10,6 +10,8 @@ use srx_proto::rpc_kind::{
     SWARM_LOOP_START, SWARM_WORK_DISPATCH,
 };
 use srx_proto::{
+    CMD_APPROVAL_DECIDE, CMD_APPROVAL_DECIDE_SIGNED, CMD_APPROVAL_LIST, CMD_CHAT_BACKEND_LIST,
+    CMD_CHAT_INTERRUPT, CMD_CHAT_PROMPT, CMD_CHAT_SESSION_GET, CMD_CHAT_SESSION_LIST,
     CMD_COLLAB_FOLLOW, CMD_COLLAB_JOIN, CMD_COLLAB_LEAVE, CMD_COLLAB_PEER_CURSORS,
     CMD_COLLAB_VOICE_STATE, CMD_GRAPH_BACKLINKS, CMD_GRAPH_DATALOG_QUERY, CMD_GRAPH_FORCE_LAYOUT,
     CMD_GRAPH_NEIGHBORS, CMD_GRAPH_PAGE_LIST, CMD_GRAPH_QUERY, CMD_GRAPH_REINDEX_PATH,
@@ -43,6 +45,10 @@ const AGENT_LANE_PERMITS: u16 = 4;
 const INDEX_LANE_PERMITS: u16 = 2;
 /// Concurrent durable bot/routine resume RPCs isolated from `Serial` (`design/bots.md`).
 const ROUTINE_LANE_PERMITS: u16 = 2;
+/// Concurrent approval/interrupt safety RPCs that must never starve behind `Serial` or `Chat`.
+const SAFETY_LANE_PERMITS: u16 = 4;
+/// Concurrent chat admission, backend discovery, and read RPCs isolated from `Serial`.
+const CHAT_LANE_PERMITS: u16 = 8;
 
 /// The lane that admits one RPC kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +85,10 @@ pub(crate) enum Lane {
     Agent,
     /// Concurrent durable routine resume operations isolated from `Serial` (`design/bots.md`).
     Routine,
+    /// Approval list/decide and cooperative chat interrupt isolated from `Serial` and `Chat`.
+    Safety,
+    /// Non-blocking chat prompt submission, backend listing, and session reads.
+    Chat,
 }
 
 impl Lane {
@@ -120,6 +130,14 @@ impl Lane {
             | CMD_SRS_DUE_LIST
             | CMD_SRS_RECORD_REVIEW
             | CMD_GRAPH_FORCE_LAYOUT => Self::Index,
+            CMD_APPROVAL_DECIDE
+            | CMD_APPROVAL_LIST
+            | CMD_CHAT_INTERRUPT
+            | CMD_APPROVAL_DECIDE_SIGNED => Self::Safety,
+            CMD_CHAT_PROMPT
+            | CMD_CHAT_BACKEND_LIST
+            | CMD_CHAT_SESSION_GET
+            | CMD_CHAT_SESSION_LIST => Self::Chat,
             _ => Self::Serial,
         }
     }
@@ -140,6 +158,8 @@ pub(crate) struct RpcLanes {
     debug: Arc<Semaphore>,
     agent: Arc<Semaphore>,
     routine: Arc<Semaphore>,
+    safety: Arc<Semaphore>,
+    chat: Arc<Semaphore>,
 }
 
 impl RpcLanes {
@@ -158,6 +178,8 @@ impl RpcLanes {
             debug: Arc::new(Semaphore::new(usize::from(DEBUG_LANE_PERMITS))),
             agent: Arc::new(Semaphore::new(usize::from(AGENT_LANE_PERMITS))),
             routine: Arc::new(Semaphore::new(usize::from(ROUTINE_LANE_PERMITS))),
+            safety: Arc::new(Semaphore::new(usize::from(SAFETY_LANE_PERMITS))),
+            chat: Arc::new(Semaphore::new(usize::from(CHAT_LANE_PERMITS))),
         }
     }
 
@@ -176,6 +198,8 @@ impl RpcLanes {
             Lane::Debug => &self.debug,
             Lane::Agent => &self.agent,
             Lane::Routine => &self.routine,
+            Lane::Safety => &self.safety,
+            Lane::Chat => &self.chat,
         }
     }
 
@@ -197,6 +221,8 @@ impl RpcLanes {
             (&self.debug, DEBUG_LANE_PERMITS),
             (&self.agent, AGENT_LANE_PERMITS),
             (&self.routine, ROUTINE_LANE_PERMITS),
+            (&self.safety, SAFETY_LANE_PERMITS),
+            (&self.chat, CHAT_LANE_PERMITS),
         ];
         let mut held = Vec::with_capacity(lanes.len());
         let _ = tokio::time::timeout(budget, async {
@@ -269,6 +295,14 @@ mod tests {
             (ACP_RANGE_START, Lane::Agent),
             (ACP_RANGE_END, Lane::Agent),
             (CMD_PTC_RESUME, Lane::Routine),
+            (CMD_APPROVAL_DECIDE, Lane::Safety),
+            (CMD_APPROVAL_LIST, Lane::Safety),
+            (CMD_CHAT_INTERRUPT, Lane::Safety),
+            (CMD_APPROVAL_DECIDE_SIGNED, Lane::Safety),
+            (CMD_CHAT_PROMPT, Lane::Chat),
+            (CMD_CHAT_BACKEND_LIST, Lane::Chat),
+            (CMD_CHAT_SESSION_GET, Lane::Chat),
+            (CMD_CHAT_SESSION_LIST, Lane::Chat),
             (srx_proto::CMD_OUTLINER_PATCH_FILE, Lane::Serial),
             (srx_proto::CMD_WHITEBOARD_LOAD, Lane::Serial),
             (srx_proto::CMD_WHITEBOARD_PATCH, Lane::Serial),
@@ -314,6 +348,8 @@ mod tests {
             Lane::Mcp,
             Lane::Git,
             Lane::Swarm,
+            Lane::Safety,
+            Lane::Chat,
         ] {
             assert!(
                 lanes.semaphore(lane).is_closed(),
@@ -369,5 +405,39 @@ mod tests {
             .try_acquire()
             .unwrap_or_else(|e| panic!("serial while routine full: {e}"));
         drop((r1, r2));
+    }
+
+    #[tokio::test]
+    async fn safety_lane_does_not_deadlock_when_serial_and_chat_saturated() {
+        let lanes = RpcLanes::new();
+        let _serial = Arc::clone(lanes.semaphore(Lane::Serial))
+            .acquire_owned()
+            .await
+            .unwrap_or_else(|e| panic!("acquire serial: {e}"));
+        let mut _chat_permits = Vec::new();
+        for _ in 0..CHAT_LANE_PERMITS {
+            let p = Arc::clone(lanes.semaphore(Lane::Chat))
+                .acquire_owned()
+                .await
+                .unwrap_or_else(|e| panic!("acquire chat: {e}"));
+            _chat_permits.push(p);
+        }
+        assert!(lanes.semaphore(Lane::Serial).try_acquire().is_err());
+        assert!(lanes.semaphore(Lane::Chat).try_acquire().is_err());
+
+        for cmd in [
+            CMD_APPROVAL_DECIDE,
+            CMD_APPROVAL_LIST,
+            CMD_CHAT_INTERRUPT,
+            CMD_APPROVAL_DECIDE_SIGNED,
+        ] {
+            let lane = Lane::for_kind(cmd);
+            assert_eq!(lane, Lane::Safety, "cmd {cmd:#06x}");
+            let permit = lanes.semaphore(lane).try_acquire();
+            assert!(
+                permit.is_ok(),
+                "safety lane blocked while serial/chat saturated for {cmd:#06x}"
+            );
+        }
     }
 }
