@@ -16,9 +16,9 @@ pub fn cached_secret_matcher() -> &'static LinearSecretMatcher {
 
 /// Maximum hello-tax token budget in [`PromptBudget::Minimal`] (`V-AGT-01`).
 pub const MINIMAL_HELLO_TAX_TOKENS: u32 = 1_000;
-/// Maximum token budget for the fixed `9`-tool `Zone 0` tool-schema block (`design/ptc.md` §6).
+/// Maximum token budget for the fixed `10`-tool `Zone 0` tool-schema block (`design/ptc.md` §6, `design/dogfood.md`).
 pub const MAX_ZONE0_TOOLS_TOKENS: u32 = 1_400;
-/// Canonical fixed `9`-tool `Zone 0` prefix order (`design/ptc.md` §6).
+/// Canonical fixed `10`-tool `Zone 0` prefix order (`design/ptc.md` §6, `design/dogfood.md`).
 pub const ZONE0_FROZEN_TOOLS: &[&str] = &[
     "search_tools",
     "execute_code",
@@ -29,6 +29,7 @@ pub const ZONE0_FROZEN_TOOLS: &[&str] = &[
     "grep_search",
     "write_file",
     "edit_file",
+    "run_command",
 ];
 /// Maximum inline Zone 0 `SKILL.md` stubs.
 pub const MAX_INLINE_SKILL_STUBS: usize = 8;
@@ -468,7 +469,7 @@ fn simple_glob_match(pattern: &str, path: &str) -> bool {
     path == pattern
 }
 
-/// Returns compact OpenAI-compatible JSON schemas for all `9` frozen `Zone 0` tools.
+/// Returns compact OpenAI-compatible JSON schemas for all `10` frozen `Zone 0` tools.
 pub fn zone0_tools_json() -> String {
     serde_json::json!([
         {
@@ -611,6 +612,22 @@ pub fn zone0_tools_json() -> String {
                     "required": ["path", "line", "anchor", "replacement"]
                 }
             }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "run_command",
+                "description": "Run a confined command inside the workspace.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "program": { "type": "string" },
+                        "args": { "type": "array", "items": { "type": "string" } },
+                        "timeout_secs": { "type": "integer" }
+                    },
+                    "required": ["program"]
+                }
+            }
         }
     ])
     .to_string()
@@ -630,7 +647,7 @@ mod zone0_tests {
     #[test]
     fn zone0_tools_prefix_is_fixed_nine_tools_under_budget() {
         let assembler = PromptAssembler::new();
-        assert_eq!(assembler.frozen_tools().len(), 9);
+        assert_eq!(assembler.frozen_tools().len(), 10);
         let raw = zone0_tools_json();
         let tokens = approx_tokens(&raw);
         assert!(
@@ -642,7 +659,7 @@ mod zone0_tests {
         let items = parsed
             .as_array()
             .unwrap_or_else(|| panic!("expected array"));
-        assert_eq!(items.len(), 9);
+        assert_eq!(items.len(), 10);
         let names: Vec<&str> = items
             .iter()
             .filter_map(|v| v.pointer("/function/name").and_then(|n| n.as_str()))

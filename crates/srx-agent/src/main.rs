@@ -41,6 +41,7 @@ fn print_help() {
     println!(
         "  srx-agent run --workspace <dir> --port <p> --model <m> --prompt <text> [--host 127.0.0.1] [--protocol openai|anthropic|srx] [--max-turns 8] [--json]"
     );
+    println!("  srx-agent worker --worker-sock <path> --worktree <path> [--worker-epoch <u64>]");
     println!("  srx-agent hyperplan --stdin-json [--llm-port <p> --model <m> [--host 127.0.0.1]]");
     println!("  srx-agent work-wave --stdin-json");
     println!("  srx-agent loop-tick --stdin-json");
@@ -724,6 +725,13 @@ async fn main() -> ExitCode {
             }
         },
         "run" => match run_agent_cli(rest, as_json).await {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("error: {err}");
+                ExitCode::FAILURE
+            }
+        },
+        "worker" => match srx_agent::worker_loop::run_worker_cli(rest).await {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
                 eprintln!("error: {err}");

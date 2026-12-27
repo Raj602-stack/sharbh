@@ -2355,16 +2355,16 @@ mod tools_json_tests {
                 .unwrap_or_else(|e| panic!("oai body: {e}")),
         )
         .unwrap_or_else(|e| panic!("oai json: {e}"));
-        assert_eq!(oai["tools"].as_array().map(Vec::len), Some(9));
+        assert_eq!(oai["tools"].as_array().map(Vec::len), Some(10));
         let anth: serde_json::Value = serde_json::from_str(
             &build_loopback_request_body(WireProtocol::AnthropicMessages, &req, false)
                 .unwrap_or_else(|e| panic!("anth body: {e}")),
         )
         .unwrap_or_else(|e| panic!("anth json: {e}"));
-        assert_eq!(anth["tools"].as_array().map(Vec::len), Some(9));
+        assert_eq!(anth["tools"].as_array().map(Vec::len), Some(10));
         assert!(anth["tools"][0].get("input_schema").is_some());
         assert!(anth["tools"][0].get("name").is_some());
-        assert_eq!(anth["tools"][8]["cache_control"]["type"], "ephemeral");
+        assert_eq!(anth["tools"][9]["cache_control"]["type"], "ephemeral");
 
         let mut eph_req = req.clone();
         eph_req.cache_retention = CacheRetention::None;
@@ -2373,7 +2373,7 @@ mod tools_json_tests {
                 .unwrap_or_else(|e| panic!("anth none body: {e}")),
         )
         .unwrap_or_else(|e| panic!("anth none json: {e}"));
-        assert!(anth_none["tools"][8].get("cache_control").is_none());
+        assert!(anth_none["tools"][9].get("cache_control").is_none());
 
         let mut g_req = req.clone();
         g_req.grammar = GrammarConstraint::JsonObject;

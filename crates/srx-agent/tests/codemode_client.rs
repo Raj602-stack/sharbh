@@ -193,7 +193,7 @@ fn loop_thrash_guard_tracks_ptc_syntax_streak_and_legacy_snapshot()
 #[test]
 fn zone0_tools_and_workspace_ro_denies_sensitive_paths() -> Result<(), Box<dyn std::error::Error>> {
     let assembler = PromptAssembler::new();
-    assert_eq!(assembler.frozen_tools().len(), 9);
+    assert_eq!(assembler.frozen_tools().len(), 10);
     assert!(approx_tokens(&zone0_tools_json()) <= MAX_ZONE0_TOOLS_TOKENS);
 
     let dir = temp_dir("ro");

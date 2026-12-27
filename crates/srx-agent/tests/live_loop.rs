@@ -512,7 +512,7 @@ async fn wave5b_loopback_transport_tools_cache_grammar_thinking_and_stream_error
         .unwrap_or_else(|| panic!("missing b0"));
     let v0: serde_json::Value =
         serde_json::from_str(b0).unwrap_or_else(|e| panic!("parse b0: {e}"));
-    assert_eq!(v0["tools"][8]["cache_control"]["type"], "ephemeral");
+    assert_eq!(v0["tools"][9]["cache_control"]["type"], "ephemeral");
 
     let (_, b2) = captured[2]
         .split_once("\r\n\r\n")

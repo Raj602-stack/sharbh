@@ -32,7 +32,7 @@ use srx_policy::{
     classify_agent_tool, is_protected_path,
 };
 use srx_proto::ptc::{PtcRunReq, PtcScriptLimits, PtcScriptOutcome};
-use srx_proto::{ContentDigest, IdempotencyKey, SessionId};
+use srx_proto::{ContentDigest, IdempotencyKey, SessionId, TOOL_OUTPUT_CAS_SPILL_BYTES};
 use srx_sys::ConfinedDir;
 use srx_sys::workspace_ro::{glob_files_ro, grep_search_ro, list_dir_ro, read_file_ro};
 use std::collections::{BTreeMap, BTreeSet};
@@ -51,9 +51,11 @@ const MAX_GREP_MATCHES: usize = 200;
 const MAX_CMD_OUTPUT_BYTES: usize = 64 * 1024;
 const MAX_CMD_ARGS: usize = 128;
 const MAX_CMD_ARG_BYTES: usize = 16 * 1024;
-const TOOL_OUTPUT_CAS_SPILL_BYTES: usize = 4 * 1024;
 const MAX_COMPACTION_SUMMARY_INPUT_CHARS: usize = 4 * 1024;
-const DEFAULT_CMD_TIMEOUT: Duration = Duration::from_secs(30);
+const DEFAULT_CMD_TIMEOUT: Duration = Duration::from_secs(120);
+const MAX_CMD_TIMEOUT: Duration = Duration::from_secs(600);
+const DEFAULT_READ_FILE_LINES: usize = 200;
+const STREAM_CHUNK_BYTES: usize = 8 * 1024;
 const LANE_C_STUB_PREFIX: &str = "[taint=LaneC ";
 const MAX_WEBFETCH_URL_BYTES: usize = 2_048;
 const MAX_TODO_JSON_BYTES: usize = 256 * 1024;
@@ -279,7 +281,7 @@ impl AgentLoopConfig {
             workspace_root,
             model_id: model_id.into(),
             max_turns: 8,
-            max_output_tokens: 1024,
+            max_output_tokens: 4096,
             autonomy: AutonomyMode::PairXp,
             sandbox: SandboxTier::Tier2OsSandbox,
             egress: EgressTier::AirgapLocal,
@@ -913,7 +915,11 @@ impl BuiltinWorkspaceTools {
         let end = args
             .get("end_line")
             .and_then(serde_json::Value::as_u64)
-            .map(|n| n as usize);
+            .map(|n| n as usize)
+            .or_else(|| {
+                let s = start.unwrap_or(1);
+                Some(s.saturating_add(DEFAULT_READ_FILE_LINES.saturating_sub(1)))
+            });
         let root = match self.confined_root() {
             Ok(r) => r,
             Err(e) => return (false, e),
@@ -980,6 +986,12 @@ impl BuiltinWorkspaceTools {
         let Some(rel) = args.get("path").and_then(serde_json::Value::as_str) else {
             return (false, "missing required string argument 'path'".to_owned());
         };
+        if let (Some(old_text), Some(new_text)) = (
+            args.get("old_text").and_then(serde_json::Value::as_str),
+            args.get("new_text").and_then(serde_json::Value::as_str),
+        ) {
+            return self.tool_edit_file_text_match(turn, rel, old_text, new_text);
+        }
         let Some(line) = args
             .get("line")
             .and_then(serde_json::Value::as_u64)
@@ -1114,6 +1126,84 @@ impl BuiltinWorkspaceTools {
             sha256_blob(outcome.updated_content.as_bytes()),
         ));
         (true, format!("edited {rel} line {line}"))
+    }
+
+    fn tool_edit_file_text_match(
+        &mut self,
+        turn: u64,
+        rel: &str,
+        old_text: &str,
+        new_text: &str,
+    ) -> (bool, String) {
+        if old_text.is_empty() {
+            return (false, "old_text cannot be empty".to_owned());
+        }
+        let (path, rel_norm) = match self.confine_path_with_rel(rel, true, true) {
+            Ok(p) => p,
+            Err(e) => return (false, e),
+        };
+        if is_protected_path(&rel_norm) {
+            return (false, format!("protected path write denied: {rel_norm}"));
+        }
+        let bytes = match read_regular_file_bounded(&path, MAX_READ_BYTES, rel) {
+            Ok(b) => b,
+            Err(e) => return (false, e),
+        };
+        let raw = match String::from_utf8(bytes) {
+            Ok(s) => s,
+            Err(_) => return (false, format!("file is not valid UTF-8: {rel}")),
+        };
+        let matches: Vec<(usize, &str)> = raw.match_indices(old_text).collect();
+        if matches.len() != 1 {
+            let anchors = crate::edit::fresh_anchors(&raw);
+            let sample: Vec<String> = anchors
+                .iter()
+                .take(11)
+                .map(|a| {
+                    let tag = std::str::from_utf8(&a.tag).unwrap_or("000");
+                    format!("{}:{tag}", a.line)
+                })
+                .collect();
+            return (
+                false,
+                format!(
+                    "old_text matched {} times in {rel}; fresh_anchors=[{}]",
+                    matches.len(),
+                    sample.join(",")
+                ),
+            );
+        }
+        let updated = raw.replacen(old_text, new_text, 1);
+        if updated.len() > MAX_WRITE_BYTES {
+            return (
+                false,
+                format!("updated file exceeds {MAX_WRITE_BYTES} byte limit: {rel}"),
+            );
+        }
+        if let Err(e) = self
+            .checkpoints
+            .record(&self.cas, turn, &rel_norm, raw.as_bytes())
+        {
+            return (false, format!("checkpoint failed for {rel}: {e}"));
+        }
+        let (recheck_path, _) = match self.confine_path_with_rel(rel, true, true) {
+            Ok(p) => p,
+            Err(e) => return (false, e),
+        };
+        if recheck_path != path {
+            return (false, format!("path changed during edit: {rel}"));
+        }
+        if let Err(e) = atomic_write_file(&path, updated.as_bytes(), false) {
+            return (false, format!("write failed for {rel}: {e}"));
+        }
+        self.checkpoint_count = self.checkpoint_count.saturating_add(1);
+        self.stale_retries_by_file.remove(&rel_norm);
+        self.last_mutation_digests = Some((
+            rel_norm,
+            sha256_blob(raw.as_bytes()),
+            sha256_blob(updated.as_bytes()),
+        ));
+        (true, format!("edited {rel} (exact match)"))
     }
 
     fn tool_write_file(&mut self, turn: u64, args: &serde_json::Value) -> (bool, String) {
@@ -1447,12 +1537,6 @@ fn builtin_dts_stubs(mode: AgentMode, egress: EgressTier, query_lower: &str) -> 
             false,
         ),
         (
-            "todo_read",
-            "declare function todo_read(args: {}): string; // [read-only]",
-            true,
-            false,
-        ),
-        (
             "skill_search",
             "declare function skill_search(args: { query?: string }): string; // [read-only]",
             true,
@@ -1519,27 +1603,259 @@ fn is_unsafe_exec_char(c: char) -> bool {
         )
 }
 
-fn drain_pipe_capped<R: std::io::Read>(mut reader: R, cap: usize) -> Vec<u8> {
-    let mut out = Vec::with_capacity(cap.min(64 * 1024));
-    let mut buf = [0u8; 4096];
-    loop {
-        match reader.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => {
-                if out.len() < cap {
-                    let take = (cap - out.len()).min(n);
-                    out.extend_from_slice(&buf[..take]);
-                }
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(_) => break,
-        }
-    }
-    out
-}
-
 /// Direct-exec sandboxed [`CommandRunner`] (zero `sh -c` / `cmd.exe /c`, rejects `.bat`/`.cmd`/`.ps1`).
 pub struct OsCommandRunner;
+
+struct TempDirGuard(PathBuf);
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn create_ephemeral_cmd_tmpdir() -> Result<TempDirGuard, String> {
+    let dir = std::env::temp_dir().join(format!("srx-cmd-{}", uuid::Uuid::now_v7()));
+    std::fs::create_dir_all(&dir).map_err(|e| format!("create tmpdir failed: {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+    }
+    Ok(TempDirGuard(dir))
+}
+
+fn build_curated_cmd_env(
+    tmpdir: &Path,
+    egress_tier: EgressTier,
+) -> std::collections::BTreeMap<String, String> {
+    let mut env = std::collections::BTreeMap::new();
+    let path_val = std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".to_owned());
+    env.insert("PATH".to_owned(), path_val);
+    env.insert("TMPDIR".to_owned(), tmpdir.to_string_lossy().into_owned());
+    for key in ["CARGO_HOME", "RUSTUP_HOME"] {
+        if let Ok(val) = std::env::var(key)
+            && !val.is_empty()
+        {
+            env.insert(key.to_owned(), val);
+        }
+    }
+    if egress_tier == EgressTier::AirgapLocal {
+        env.insert("CARGO_NET_OFFLINE".to_owned(), "true".to_owned());
+    }
+    srx_sandbox_sys::scrub_child_env(&env)
+}
+
+/// Runs one command inside `srx_sandbox_sys::spawn_confined_process` with streaming scrubbed chunks.
+#[allow(clippy::too_many_arguments)]
+pub fn execute_confined_command_streaming<F>(
+    program: &str,
+    args: &[String],
+    cwd: &Path,
+    sandbox_tier: SandboxTier,
+    egress_tier: EgressTier,
+    max_output_bytes: usize,
+    timeout: std::time::Duration,
+    cancel: &CancelToken,
+    mut on_chunk: F,
+) -> Result<(bool, String), String>
+where
+    F: FnMut(&str, &str),
+{
+    if program.trim().is_empty() || program.chars().any(is_unsafe_exec_char) {
+        return Err("invalid command program (empty, control, NUL, or BiDi char)".to_owned());
+    }
+    if args.iter().any(|a| a.contains('\0')) {
+        return Err("command argument contains NUL byte".to_owned());
+    }
+    if timeout.is_zero() {
+        return Err("command timeout must be non-zero".to_owned());
+    }
+    let effective_timeout = timeout.min(MAX_CMD_TIMEOUT);
+    let lower = program.to_ascii_lowercase();
+    if [".bat", ".cmd", ".ps1", ".vbs", ".com"]
+        .iter()
+        .any(|ext| lower.ends_with(ext))
+    {
+        return Err("script wrapper execution blocked (CVE-2024-24576)".to_owned());
+    }
+    let tmp_guard = create_ephemeral_cmd_tmpdir()?;
+    let clean_env = build_curated_cmd_env(&tmp_guard.0, egress_tier);
+    let canon_cwd = std::fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf());
+    let cwd_str = canon_cwd.to_string_lossy().into_owned();
+    let tmp_str = tmp_guard.0.to_string_lossy().into_owned();
+    let mut command = Vec::with_capacity(args.len().saturating_add(1));
+    command.push(program.to_owned());
+    command.extend(args.iter().cloned());
+
+    let plan = srx_sandbox_sys::JailPlan {
+        worktree_root: cwd_str.clone(),
+        read_only_mounts: Vec::new(),
+        writable_dirs: vec![cwd_str, tmp_str],
+        command,
+        clean_env,
+        deny_network: egress_tier == EgressTier::AirgapLocal,
+        allow_loopback_port: None,
+        allow_loopback_bind: false,
+        allow_network_bind: false,
+        allow_network_inbound: false,
+        allow_udp: false,
+        allow_unix_socket_dir: None,
+        allow_metal: false,
+        metal_cache_dir: None,
+        restrict_socket_umask: true,
+        stdio_piped: true,
+        use_seatbelt_if_available: sandbox_tier != SandboxTier::Tier3WorktreeOnly,
+        inherit_handles: Vec::new(),
+    };
+
+    let mut handle = srx_sandbox_sys::spawn_confined_process(&plan)
+        .map_err(|e| format!("spawn '{program}' failed: {e}"))?;
+    let (chunk_tx, chunk_rx) = std::sync::mpsc::channel::<(&'static str, Vec<u8>)>();
+    let cap = max_output_bytes.saturating_add(1);
+    let stdout_handle = handle.take_stdout().map(|mut out| {
+        let tx = chunk_tx.clone();
+        std::thread::spawn(move || {
+            let mut buf = [0u8; STREAM_CHUNK_BYTES];
+            loop {
+                match out.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        if tx.send(("stdout", buf[..n].to_vec())).is_err() {
+                            break;
+                        }
+                    }
+                    Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                    Err(_) => break,
+                }
+            }
+        })
+    });
+    let stderr_handle = handle.take_stderr().map(|mut err| {
+        let tx = chunk_tx.clone();
+        std::thread::spawn(move || {
+            let mut buf = [0u8; STREAM_CHUNK_BYTES];
+            loop {
+                match err.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        if tx.send(("stderr", buf[..n].to_vec())).is_err() {
+                            break;
+                        }
+                    }
+                    Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                    Err(_) => break,
+                }
+            }
+        })
+    });
+    drop(chunk_tx);
+
+    let mut stdout_redactor = srx_policy::StreamingTokenRedactor::new();
+    let mut stderr_redactor = srx_policy::StreamingTokenRedactor::new();
+    let mut combined = String::new();
+    let mut drain_chunks = |rx: &std::sync::mpsc::Receiver<(&'static str, Vec<u8>)>| {
+        while let Ok((stream, raw)) = rx.try_recv() {
+            let text = String::from_utf8_lossy(&raw);
+            let scrubbed = if stream == "stderr" {
+                stderr_redactor.push_str(&text)
+            } else {
+                stdout_redactor.push_str(&text)
+            };
+            if !scrubbed.is_empty() {
+                on_chunk(stream, &scrubbed);
+                if combined.len() < cap {
+                    let take = (cap - combined.len()).min(scrubbed.len());
+                    let mut end = take;
+                    while end > 0 && !scrubbed.is_char_boundary(end) {
+                        end = end.saturating_sub(1);
+                    }
+                    combined.push_str(&scrubbed[..end]);
+                }
+            }
+        }
+    };
+
+    let start = std::time::Instant::now();
+    let status = loop {
+        drain_chunks(&chunk_rx);
+        if cancel.is_cancelled() {
+            let _ =
+                srx_sandbox_sys::terminate_process_group(&mut handle, Duration::from_millis(200));
+            if let Some(h) = stdout_handle {
+                let _ = h.join();
+            }
+            if let Some(h) = stderr_handle {
+                let _ = h.join();
+            }
+            return Err("command cancelled".to_owned());
+        }
+        match handle.try_wait() {
+            Ok(Some(code)) => break code,
+            Ok(None) => {
+                if start.elapsed() >= effective_timeout {
+                    let _ = srx_sandbox_sys::terminate_process_group(
+                        &mut handle,
+                        Duration::from_millis(200),
+                    );
+                    if let Some(h) = stdout_handle {
+                        let _ = h.join();
+                    }
+                    if let Some(h) = stderr_handle {
+                        let _ = h.join();
+                    }
+                    return Err(format!(
+                        "command '{program}' timed out after {} ms",
+                        effective_timeout.as_millis()
+                    ));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(e) => {
+                let _ = srx_sandbox_sys::terminate_process_group(
+                    &mut handle,
+                    Duration::from_millis(200),
+                );
+                if let Some(h) = stdout_handle {
+                    let _ = h.join();
+                }
+                if let Some(h) = stderr_handle {
+                    let _ = h.join();
+                }
+                return Err(format!("wait '{program}' failed: {e}"));
+            }
+        }
+    };
+    if let Some(h) = stdout_handle {
+        let _ = h.join();
+    }
+    if let Some(h) = stderr_handle {
+        let _ = h.join();
+    }
+    drain_chunks(&chunk_rx);
+    let out_tail = stdout_redactor.finish();
+    if !out_tail.is_empty() {
+        on_chunk("stdout", &out_tail);
+        if combined.len() < cap {
+            combined.push_str(&out_tail);
+        }
+    }
+    let err_tail = stderr_redactor.finish();
+    if !err_tail.is_empty() {
+        on_chunk("stderr", &err_tail);
+        if combined.len() < cap {
+            combined.push_str(&err_tail);
+        }
+    }
+    if combined.len() > max_output_bytes {
+        let mut end = max_output_bytes;
+        while !combined.is_char_boundary(end) {
+            end = end.saturating_sub(1);
+        }
+        combined.truncate(end);
+    }
+    Ok((status == 0, combined))
+}
 
 impl CommandRunner for OsCommandRunner {
     fn run(
@@ -1547,101 +1863,25 @@ impl CommandRunner for OsCommandRunner {
         program: &str,
         args: &[String],
         cwd: &Path,
-        _sandbox_tier: SandboxTier,
-        _egress_tier: EgressTier,
+        sandbox_tier: SandboxTier,
+        egress_tier: EgressTier,
         max_output_bytes: usize,
         timeout: std::time::Duration,
     ) -> Result<String, String> {
-        if program.trim().is_empty() || program.chars().any(is_unsafe_exec_char) {
-            return Err("invalid command program (empty, control, NUL, or BiDi char)".to_owned());
-        }
-        if args.iter().any(|a| a.contains('\0')) {
-            return Err("command argument contains NUL byte".to_owned());
-        }
-        if timeout.is_zero() {
-            return Err("command timeout must be non-zero".to_owned());
-        }
-        let lower = program.to_ascii_lowercase();
-        if [".bat", ".cmd", ".ps1", ".vbs", ".com"]
-            .iter()
-            .any(|ext| lower.ends_with(ext))
-        {
-            return Err("script wrapper execution blocked (CVE-2024-24576)".to_owned());
-        }
-        let mut child = std::process::Command::new(program)
-            .args(args)
-            .current_dir(cwd)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("spawn '{program}' failed: {e}"))?;
-        let cap = max_output_bytes.saturating_add(1);
-        let stdout_handle = child
-            .stdout
-            .take()
-            .map(|out| std::thread::spawn(move || drain_pipe_capped(out, cap)));
-        let stderr_handle = child
-            .stderr
-            .take()
-            .map(|err| std::thread::spawn(move || drain_pipe_capped(err, cap)));
-        let start = std::time::Instant::now();
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(st)) => break st,
-                Ok(None) => {
-                    if start.elapsed() >= timeout {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        if let Some(h) = stdout_handle {
-                            let _ = h.join();
-                        }
-                        if let Some(h) = stderr_handle {
-                            let _ = h.join();
-                        }
-                        return Err(format!(
-                            "command '{program}' timed out after {} ms",
-                            timeout.as_millis()
-                        ));
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(10));
-                }
-                Err(e) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    if let Some(h) = stdout_handle {
-                        let _ = h.join();
-                    }
-                    if let Some(h) = stderr_handle {
-                        let _ = h.join();
-                    }
-                    return Err(format!("wait '{program}' failed: {e}"));
-                }
-            }
-        };
-        let stdout_bytes = stdout_handle
-            .and_then(|h| h.join().ok())
-            .unwrap_or_default();
-        let stderr_bytes = stderr_handle
-            .and_then(|h| h.join().ok())
-            .unwrap_or_default();
-        let mut combined = String::new();
-        combined.push_str(&String::from_utf8_lossy(&stdout_bytes));
-        if !stderr_bytes.is_empty() {
-            if !combined.is_empty() {
-                combined.push('\n');
-            }
-            combined.push_str(&String::from_utf8_lossy(&stderr_bytes));
-        }
-        if combined.len() > max_output_bytes {
-            let mut end = max_output_bytes;
-            while !combined.is_char_boundary(end) {
-                end = end.saturating_sub(1);
-            }
-            combined.truncate(end);
-        }
-        if !status.success() {
-            return Err(format!("exit {status}: {combined}"));
+        let cancel = CancelToken::new();
+        let (ok, combined) = execute_confined_command_streaming(
+            program,
+            args,
+            cwd,
+            sandbox_tier,
+            egress_tier,
+            max_output_bytes,
+            timeout,
+            &cancel,
+            |_, _| {},
+        )?;
+        if !ok {
+            return Err(format!("command '{program}' failed: {combined}"));
         }
         Ok(combined)
     }

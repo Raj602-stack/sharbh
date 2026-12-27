@@ -15,10 +15,12 @@ pub mod loop_exec;
 pub mod orchestrator;
 pub mod prompt;
 pub mod providers;
+pub mod proxy_transport;
 pub mod runtime;
 pub mod trackers;
 pub mod types;
 pub mod usage;
+pub mod worker_loop;
 
 pub use cas::{
     CheckpointLedger, DEFAULT_MAX_CAS_BLOBS, DEFAULT_MAX_CAS_BYTES, FileTurnCheckpoint,
@@ -54,7 +56,7 @@ pub use goal::{
 pub use ipc::{AgentIpcClient, default_worker_sock};
 pub use loop_exec::{
     AgentLoopConfig, AgentLoopRunner, AgentRunOutcome, AgentToolCall, AgentTurnEvent,
-    BuiltinWorkspaceTools, OsCommandRunner, extract_tool_calls,
+    BuiltinWorkspaceTools, OsCommandRunner, execute_confined_command_streaming, extract_tool_calls,
 };
 pub use orchestrator::{
     AskQuestionAnswer, AskQuestionBatch, AskQuestionItem, ForkLineage, ForkTarget,

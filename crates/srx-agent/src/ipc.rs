@@ -791,7 +791,7 @@ impl AgentIpcClient {
 }
 
 #[cfg(unix)]
-fn extract_req_id(ext_bytes: &[u8]) -> Option<u64> {
+pub(crate) fn extract_req_id(ext_bytes: &[u8]) -> Option<u64> {
     if ext_bytes.is_empty() {
         return None;
     }
@@ -802,7 +802,7 @@ fn extract_req_id(ext_bytes: &[u8]) -> Option<u64> {
 }
 
 #[cfg(unix)]
-async fn write_handshake<T: serde::Serialize>(
+pub(crate) async fn write_handshake<T: serde::Serialize>(
     writer: &mut OwnedWriteHalf,
     msg: &T,
 ) -> Result<(), AgentError> {
@@ -825,7 +825,7 @@ async fn write_handshake<T: serde::Serialize>(
 }
 
 #[cfg(unix)]
-async fn read_handshake<T: serde::de::DeserializeOwned>(
+pub(crate) async fn read_handshake<T: serde::de::DeserializeOwned>(
     reader: &mut OwnedReadHalf,
 ) -> Result<T, AgentError> {
     let mut len_buf = [0u8; 4];
@@ -860,7 +860,7 @@ async fn read_handshake<T: serde::de::DeserializeOwned>(
 }
 
 #[cfg(unix)]
-fn fresh_nonce() -> [u8; 32] {
+pub(crate) fn fresh_nonce() -> [u8; 32] {
     use std::collections::hash_map::RandomState;
     use std::hash::{BuildHasher, Hasher};
     use std::time::{SystemTime, UNIX_EPOCH};
