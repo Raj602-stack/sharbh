@@ -55,7 +55,7 @@ pub use preview::{LoopbackPreviewProxy, MAX_PREVIEW_ROUTES, PREVIEW_COOKIE_NAME}
 pub use provider::{
     LocalSandboxProvider, MAX_SANDBOX_HANDLES, MIN_KDF_MEMORY_KIB, run_doctor_probes,
 };
-pub use scrub::StreamingSecretScrubber;
+pub use scrub::{StreamingSecretScrubber, StreamingTokenRedactor};
 pub use srx_sandbox_sys::{
     ChildProcessHandle, HostRadioProbe, HostSandboxProbe, JailPlan, MappedWeightFile,
     available_memory_bytes, current_euid, has_active_network_route_or_iface, listener_pid_for_port,

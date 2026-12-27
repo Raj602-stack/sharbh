@@ -8,12 +8,12 @@ use crate::cow::{
 use crate::ghost::{
     GhostGcReport, GhostLedgerEntry, GhostOdbConfig, GhostOdbManager, GhostRollbackReport,
 };
-use crate::gix_reader::{probe_ref_backend, probe_repo_algo};
 use crate::refinery::MergeTreeOutcome;
 use crate::runner::{
     HardenedGitRunner, oid_to_hex, parse_oid_hex, stderr_tail, validate_no_flag_prefix,
     validate_ref_name, validate_remote_url, validate_single_segment, zero_oid_hex,
 };
+use crate::runner::{probe_ref_backend, probe_repo_algo};
 use crate::schema::validate_canonical_oid;
 use crate::{
     GhostCommit, SafeWorktreeBootstrapRunner, VcsError, VcsWriter, WorktreeBootstrapRunner,

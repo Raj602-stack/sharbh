@@ -299,6 +299,7 @@ pub fn run_chat_prompt(
             model_id,
             attachments: Vec::new(),
             btw,
+            backend_id: None,
         },
     )?;
     if json {
@@ -572,6 +573,7 @@ pub fn run_sessions(action: SessionsAction) -> Result<(), String> {
                     title: None,
                     agent_mode,
                     parent_session_id: Some(id.clone()),
+                    worktree_root: None,
                 },
             )?;
             if json {

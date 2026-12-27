@@ -11,6 +11,7 @@ mod cow;
 mod delta;
 mod ghost;
 mod git_writer;
+#[cfg(feature = "gix-read")]
 mod gix_reader;
 mod hunk;
 mod refinery;
@@ -39,6 +40,7 @@ pub use ghost::{
     GhostRollbackReport,
 };
 pub use git_writer::{HardenedGitWriter, clone_worktree_cow};
+#[cfg(feature = "gix-read")]
 pub use gix_reader::GixVcsReader;
 pub use hunk::{
     GitCommitDraft, GitStashEntry, GutterDiffHunk, GutterHunkKind, HostingProvider,

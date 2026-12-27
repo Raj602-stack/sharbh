@@ -3991,6 +3991,7 @@ fn dispatch(
                         actor: "web-operator".to_owned(),
                         note: None,
                         payload_blake3: None,
+                        allow_session: None,
                     };
                     match decide_daemon_approval(sd, &req_body) {
                         Ok(rec) => {
@@ -15958,6 +15959,7 @@ fn dispatch(
                                 model_id,
                                 attachments: Vec::new(),
                                 btw: is_btw,
+                                backend_id: None,
                             },
                         ) {
                             Ok(r) => (

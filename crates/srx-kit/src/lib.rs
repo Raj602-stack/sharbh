@@ -6,6 +6,7 @@
 pub mod airgap;
 pub mod blobs;
 pub mod breakpoints;
+pub mod chat_stream;
 pub mod components;
 pub mod controls;
 pub mod density;
@@ -60,6 +61,10 @@ pub use blobs::{
     MAX_BLOB_REASON_BYTES, MAX_BLOB_SURFACE_ENTRIES, sanitize_blob_display,
 };
 pub use breakpoints::{BreakpointClass, LayoutMetrics, LayoutPane, LayoutTree};
+pub use chat_stream::{
+    ChatTurnPhase, ChatTurnReducer, ChatTurnViewState, PendingApprovalView, ToolCallViewState,
+    chat_error_recovery_hint,
+};
 pub use components::{
     APPROVAL_ESC_HINT, DRAG_DEADZONE_PX, EscOutcome, EscPrecedence, FocusModality, LocalEditGuard,
     MAX_LOCAL_EDIT_BYTES, MAX_PREEDIT_CLAUSES, MAX_SELECTED_ITEMS, MAX_TEXT_FIELD_BYTES,

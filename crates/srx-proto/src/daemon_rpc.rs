@@ -736,6 +736,8 @@ pub struct ApprovalDecideReq {
     pub note: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payload_blake3: Option<[u8; 32]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_session: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2137,6 +2139,419 @@ pub const CMD_MACHINE_MANAGE: u16 = 0x0096;
 pub const CMD_DIFF_COMMENT_RESOLVE: u16 = 0x0097;
 /// Updates chat session metadata (`title`, `archived`, and/or `agent_mode`) (`CMD_CHAT_SESSION_UPDATE`).
 pub const CMD_CHAT_SESSION_UPDATE: u16 = 0x0098;
+/// Lists local loopback, cloud, and `BYO ACP` backend candidates (`CMD_CHAT_BACKEND_LIST`, `CHAT_STREAM_V1`).
+pub const CMD_CHAT_BACKEND_LIST: u16 = 0x0099;
+
+// Chat execution worker RPCs (`0x0380..=0x0387`, `SocketPlane::Worker`, `CapFlags::CHAT_STREAM_V1`).
+// Disjoint from `design/protocols.md` (`ADR-0035`) reserved range `0x0346..=0x037F`.
+pub const CMD_CHAT_WORKER_REGISTER: u16 = 0x0380;
+pub const CMD_CHAT_WORKER_TURN_START: u16 = 0x0381;
+pub const CMD_CHAT_WORKER_CANCEL: u16 = 0x0382;
+pub const CMD_CHAT_WORKER_EVENT: u16 = 0x0383;
+pub const CMD_CHAT_WORKER_APPROVAL_DECISION: u16 = 0x0384;
+pub const CMD_CHAT_WORKER_CHECKPOINT: u16 = 0x0385;
+pub const CMD_CHAT_WORKER_REVERT: u16 = 0x0386;
+pub const CMD_CHAT_WORKER_MINT_RECEIPT: u16 = 0x0387;
+
+/// Inline byte threshold above which tool output spills into daemon-owned `chat-cas` (`4 KiB`).
+pub const TOOL_OUTPUT_CAS_SPILL_BYTES: usize = 4_096;
+/// Inline prompt ceiling enforced on `SocketPlane::Client` (`48 KiB`).
+pub const MAX_CHAT_PROMPT_INLINE_BYTES: usize = 48 * 1024;
+
+/// Maps client agent-mode aliases onto canonical `sessions.agent_mode` CHECK values.
+pub fn normalize_agent_mode_alias(raw: &str) -> &'static str {
+    let trimmed = raw.trim();
+    if trimmed.eq_ignore_ascii_case("plan") {
+        "Plan"
+    } else if trimmed.eq_ignore_ascii_case("fast") || trimmed.eq_ignore_ascii_case("general") {
+        "General"
+    } else if trimmed.eq_ignore_ascii_case("explore") {
+        "Explore"
+    } else {
+        "Build"
+    }
+}
+
+/// Builds the canonical single-use `DeclassificationReceipt` scope for `srx-proxy`.
+pub fn canonical_proxy_destination_scope(
+    provider: &str,
+    target_host: &str,
+    credential_slot: &str,
+    turn_id: &str,
+) -> String {
+    alloc::format!("proxy:{provider}:{target_host}:{credential_slot}:{turn_id}")
+}
+
+/// Closed typed error taxonomy for live chat turns (`CHAT_STREAM_V1`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChatErrorCode {
+    BackendUnavailable,
+    EgressBlocked,
+    AuthMissing,
+    AuthInvalid,
+    KeychainLocked,
+    RateLimited,
+    ProviderError,
+    ModelNotFound,
+    ContextOverflow,
+    SseIdleTimeout,
+    SseMaxDuration,
+    ApprovalDenied,
+    ApprovalExpired,
+    TurnStateConflict,
+    TurnAlreadyActive,
+    ToolPreimageDrift,
+    WorkerCrashed,
+    PayloadTooLarge,
+    RevertDrift,
+    NotImplemented,
+}
+
+/// Structured live chat stream event delivered over `0x0383` and `0x00CE` (`CHAT_STREAM_V1`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ChatStreamEventKind {
+    TurnStarted {
+        turn_id: String,
+        session_id: String,
+        turn_index: u32,
+        model_id: String,
+    },
+    TextDelta {
+        turn_id: String,
+        delta: String,
+    },
+    ReasoningDelta {
+        turn_id: String,
+        delta: String,
+    },
+    ToolCallStart {
+        turn_id: String,
+        tool_call_id: String,
+        tool_name: String,
+        args_summary: String,
+    },
+    ToolCallOutput {
+        turn_id: String,
+        tool_call_id: String,
+        stream: String,
+        chunk: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cas_digest_hex: Option<String>,
+        #[serde(default)]
+        truncated: bool,
+    },
+    ToolCallDone {
+        turn_id: String,
+        tool_call_id: String,
+        ok: bool,
+        summary: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cas_digest_hex: Option<String>,
+    },
+    ApprovalRequired {
+        approval_id: String,
+        turn_id: String,
+        tool_call_id: String,
+        tool_name: String,
+        summary: String,
+        payload_blake3: String,
+        action_risk: String,
+    },
+    ApprovalResolved {
+        approval_id: String,
+        turn_id: String,
+        allow: bool,
+    },
+    TurnCompleted {
+        turn_id: String,
+        session_id: String,
+        turn_index: u32,
+        model_id: String,
+    },
+    TurnFailed {
+        turn_id: String,
+        code: ChatErrorCode,
+        detail: String,
+    },
+    TurnCancelled {
+        turn_id: String,
+        reason: String,
+    },
+    SnapshotReset {
+        reason: String,
+        current_seq: u64,
+    },
+}
+
+/// Tool call summary projected onto `ChatNodeRecord` (`CHAT_STREAM_V1`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatToolCallRecord {
+    pub tool_call_id: String,
+    pub tool_name: String,
+    pub args_json: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ok: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_preview: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cas_digest_hex: Option<String>,
+}
+
+/// Summary of one `chat_turns` row returned in `ChatSessionDetailResp` (`CHAT_STREAM_V1`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatTurnSummaryDto {
+    pub turn_id: String,
+    pub session_id: String,
+    pub turn_index: u32,
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<ChatErrorCode>,
+    pub backend_kind: String,
+    pub model_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_approval_id: Option<String>,
+    pub created_ns: i64,
+    pub updated_ns: i64,
+}
+
+/// One candidate backend reported by `CMD_CHAT_BACKEND_LIST` (`0x0099`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackendCandidateDto {
+    pub id: String,
+    pub label: String,
+    pub trust_tier: String,
+    pub provider: String,
+    pub model_id: String,
+    pub endpoint_kind: String,
+    pub available: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// Request payload for `CMD_CHAT_BACKEND_LIST` (`0x0099`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatBackendListReq {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktree_root: Option<String>,
+    #[serde(default)]
+    pub force_refresh: bool,
+}
+
+/// Response payload for `CMD_CHAT_BACKEND_LIST` (`0x0099`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatBackendListResp {
+    pub egress_tier: String,
+    pub candidates: Vec<BackendCandidateDto>,
+}
+
+/// Paginated request payload for `CMD_CHAT_SESSION_GET` (`0x0082`, `CHAT_STREAM_V1`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatSessionGetReq {
+    pub session_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_turn: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+}
+
+/// Turn-scoped request payload for `CMD_CHAT_INTERRUPT` (`0x0089`, `CHAT_STREAM_V1`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatInterruptReq {
+    pub session_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn_id: Option<String>,
+}
+
+/// Worker registration request (`CMD_CHAT_WORKER_REGISTER`, `0x0380`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerRegisterReq {
+    pub worker_pid: u32,
+    pub worktree_root: String,
+    pub worker_epoch: u64,
+    pub caps: u64,
+}
+
+/// Worker registration response (`CMD_CHAT_WORKER_REGISTER`, `0x0380`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerRegisterResp {
+    pub accepted: bool,
+    pub daemon_pid: u32,
+}
+
+/// Pending tool execution payload used when resuming an evicted `AwaitingApproval` worker (`0x0381`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerPendingToolResume {
+    pub approval_id: String,
+    pub tool_call_id: String,
+    pub allow: bool,
+    pub allow_session: bool,
+    pub payload_blake3: String,
+    pub pending_tool_batch_json: String,
+    pub pending_tool_index: u32,
+}
+
+/// Worker turn start request (`CMD_CHAT_WORKER_TURN_START`, `0x0381`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerTurnStartReq {
+    pub session_id: String,
+    pub turn_id: String,
+    pub turn_index: u32,
+    pub worker_epoch: u64,
+    pub worktree_root: String,
+    pub prompt: String,
+    pub history_nodes: Vec<ChatNodeRecord>,
+    pub taint_lane: bool,
+    pub agent_mode: String,
+    pub egress_tier: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy_loopback_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume_pending_tool: Option<ChatWorkerPendingToolResume>,
+}
+
+/// Worker turn start response (`CMD_CHAT_WORKER_TURN_START`, `0x0381`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerTurnStartResp {
+    pub accepted: bool,
+}
+
+/// Worker turn cancel request (`CMD_CHAT_WORKER_CANCEL`, `0x0382`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerCancelReq {
+    pub session_id: String,
+    pub turn_id: String,
+    pub worker_epoch: u64,
+}
+
+/// Worker turn cancel response (`CMD_CHAT_WORKER_CANCEL`, `0x0382`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerCancelResp {
+    pub cancelled: bool,
+}
+
+/// Worker stream event request (`CMD_CHAT_WORKER_EVENT`, `0x0383`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerEventReq {
+    pub session_id: String,
+    pub turn_id: String,
+    pub worker_epoch: u64,
+    pub event: ChatStreamEventKind,
+}
+
+/// Worker stream event response (`CMD_CHAT_WORKER_EVENT`, `0x0383`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerEventResp {
+    pub ack: bool,
+}
+
+/// Reverse approval decision request (`CMD_CHAT_WORKER_APPROVAL_DECISION`, `0x0384`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerApprovalDecisionReq {
+    pub session_id: String,
+    pub turn_id: String,
+    pub approval_id: String,
+    pub tool_call_id: String,
+    pub allow: bool,
+    pub allow_session: bool,
+    pub payload_blake3: String,
+}
+
+/// Reverse approval decision response (`CMD_CHAT_WORKER_APPROVAL_DECISION`, `0x0384`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerApprovalDecisionResp {
+    pub delivered: bool,
+}
+
+/// Shadow-Git checkpoint metadata request (`CMD_CHAT_WORKER_CHECKPOINT`, `0x0385`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerCheckpointReq {
+    pub session_id: String,
+    pub turn_id: String,
+    pub worker_epoch: u64,
+    pub checkpoint_id: String,
+    pub oid_algo: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_tree_oid_hex: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_tree_oid_hex: Option<String>,
+    pub phase: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub excluded_files: Vec<String>,
+}
+
+/// Shadow-Git checkpoint metadata response (`CMD_CHAT_WORKER_CHECKPOINT`, `0x0385`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerCheckpointResp {
+    pub recorded: bool,
+}
+
+/// Disk-level shadow-Git revert request (`CMD_CHAT_WORKER_REVERT`, `0x0386`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerRevertReq {
+    pub session_id: String,
+    pub turn_id: String,
+    pub worktree_root: String,
+    pub target_checkpoint_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_tree_oid_hex: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub excluded_files: Vec<String>,
+}
+
+/// Disk-level shadow-Git revert response (`CMD_CHAT_WORKER_REVERT`, `0x0386`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerRevertResp {
+    pub restored_files: Vec<String>,
+    pub excluded_files: Vec<String>,
+    pub restored_tree_oid_hex: String,
+}
+
+/// Request to mint one single-use `DeclassificationReceipt` (`CMD_CHAT_WORKER_MINT_RECEIPT`, `0x0387`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerMintReceiptReq {
+    pub session_id: String,
+    pub turn_id: String,
+    pub worker_epoch: u64,
+    pub source_digest: [u8; 32],
+    pub destination_scope: String,
+    pub action_risk: crate::ActionRisk,
+}
+
+/// Response returning one single-use `DeclassificationReceipt` (`CMD_CHAT_WORKER_MINT_RECEIPT`, `0x0387`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatWorkerMintReceiptResp {
+    pub receipt: crate::DeclassificationReceipt,
+}
 
 /// Delivery mode for `session_inbox` prompt admission (`FF-022`).
 #[derive(
@@ -2274,6 +2689,12 @@ pub struct ChatNodeRecord {
     pub tainted: bool,
     pub payload_cas_hex: String,
     pub created_ns: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tool_calls: Vec<ChatToolCallRecord>,
+    #[serde(default)]
+    pub cas_truncated: bool,
 }
 
 /// One `session_inbox` entry (`steer` or `queue`).
@@ -2301,6 +2722,8 @@ pub struct ChatSessionCreateReq {
     pub agent_mode: Option<String>,
     #[serde(default)]
     pub parent_session_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktree_root: Option<String>,
 }
 
 /// Request payload for `CMD_CHAT_SESSION_LIST` (`0x0081`).
@@ -2338,6 +2761,12 @@ pub struct ChatSessionDetailResp {
     pub session: ChatSessionRecord,
     pub nodes: Vec<ChatNodeRecord>,
     pub inbox: Vec<ChatInboxItemDto>,
+    #[serde(default)]
+    pub has_more: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_before_turn: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_turn: Option<ChatTurnSummaryDto>,
 }
 
 /// Request payload for `CMD_CHAT_SESSION_MOVE` (`0x0084`).
@@ -2375,6 +2804,8 @@ pub struct ChatPromptReq {
     pub attachments: Vec<ChatAttachmentDto>,
     #[serde(default)]
     pub btw: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend_id: Option<String>,
 }
 
 fn default_agent_mode_build() -> String {
@@ -2395,6 +2826,10 @@ pub struct ChatPromptResp {
     pub turn_index: Option<u32>,
     pub model_id: String,
     pub tainted: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
 }
 
 /// Request payload for `CMD_CHAT_INBOX_CANCEL` (`0x0088`).
@@ -2426,6 +2861,10 @@ pub struct ChatRevertResp {
     pub phase: String,
     pub status: String,
     pub affected_turns: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub restored_files: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub excluded_files: Vec<String>,
 }
 
 /// Request payload for `CMD_CHAT_COMPACT` (`0x008B`).
@@ -4644,6 +5083,8 @@ pub struct EventsSubscribeReq {
     pub last_seq: u64,
     #[serde(default)]
     pub topics: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
 }
 
 /// One event frame streamed from `srxd` to `srx-relay` (`0x00CE`).
@@ -4878,6 +5319,7 @@ mod opencode_phase1_tests {
         let sub = EventsSubscribeReq {
             last_seq: 10,
             topics: alloc::vec![String::from("approval"), String::from("chat.node")],
+            session_id: None,
         };
         let sub_json = serde_json::to_string(&sub).unwrap_or_default();
         assert_eq!(
@@ -4993,6 +5435,7 @@ mod opencode_phase1_tests {
             actor: "op".into(),
             note: Some("ok".into()),
             payload_blake3: Some(d1),
+            allow_session: None,
         };
         let json = serde_json::to_string(&bound_req).unwrap_or_default();
         assert_eq!(

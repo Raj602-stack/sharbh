@@ -337,6 +337,7 @@ mod unix_tui_live_control_tests {
                                     actor: "none".to_owned(),
                                     note: None,
                                     payload_blake3: None,
+                                    allow_session: None,
                                 });
                                 let status = if req.allow { "approved" } else { "denied" };
                                 serde_json::to_vec(&PendingApprovalRecord {

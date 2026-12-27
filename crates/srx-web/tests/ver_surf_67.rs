@@ -2034,6 +2034,7 @@ fn ver_surf_67_hardening_daemon_ipc_symlinks_validation_and_diff_redaction() {
                 actor: "op".to_owned(),
                 note: None,
                 payload_blake3: None,
+                allow_session: None,
             },
         ),
         Err(WebError::BadRequest(_))
@@ -2047,6 +2048,7 @@ fn ver_surf_67_hardening_daemon_ipc_symlinks_validation_and_diff_redaction() {
                 actor: "op\nbad".to_owned(),
                 note: None,
                 payload_blake3: None,
+                allow_session: None,
             },
         ),
         Err(WebError::BadRequest(_))
@@ -2089,6 +2091,7 @@ fn ver_surf_67_hardening_daemon_ipc_symlinks_validation_and_diff_redaction() {
                 actor: "op".to_owned(),
                 note: None,
                 payload_blake3: None,
+                allow_session: None,
             },
         ),
         Err(WebError::Forbidden(_))
@@ -2109,6 +2112,7 @@ fn ver_surf_67_hardening_daemon_ipc_symlinks_validation_and_diff_redaction() {
                 actor: "op".to_owned(),
                 note: None,
                 payload_blake3: None,
+                allow_session: None,
             },
         ),
         Err(WebError::Forbidden(_))

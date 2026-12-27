@@ -409,6 +409,7 @@ impl DaemonEventBroker {
                         let Ok(body) = serde_json::to_vec(&EventsSubscribeReq {
                             last_seq: bg.latest_seq(),
                             topics: Vec::new(),
+                            session_id: None,
                         }) else {
                             return;
                         };
@@ -1440,6 +1441,7 @@ async fn handle_client(
                 actor: format!("p256-verified:{}", signed_req.device_id),
                 note: Some(format!("signed:p256:bio={}", signed_req.biometric_verified)),
                 payload_blake3: None,
+                allow_session: None,
             };
             let forward_bytes = match serde_json::to_vec(&forward) {
                 Ok(b) => b,

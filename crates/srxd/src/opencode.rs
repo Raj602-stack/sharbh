@@ -526,6 +526,9 @@ impl DaemonRuntime {
             tainted: row.tainted,
             payload_cas_hex: hex_encode(&row.payload_cas),
             created_ns: row.created_ns,
+            turn_id: None,
+            tool_calls: Vec::new(),
+            cas_truncated: false,
         }
     }
 
@@ -749,6 +752,9 @@ impl DaemonRuntime {
             session: to_session_record(sess_row),
             nodes,
             inbox,
+            has_more: false,
+            next_before_turn: None,
+            active_turn: None,
         })
     }
 
@@ -893,6 +899,8 @@ impl DaemonRuntime {
                 turn_index: None,
                 model_id,
                 tainted: false,
+                turn_id: None,
+                status: None,
             });
         }
 
@@ -1012,6 +1020,8 @@ impl DaemonRuntime {
             turn_index: Some(asst_turn),
             model_id,
             tainted: false,
+            turn_id: None,
+            status: None,
         })
     }
 
@@ -1217,6 +1227,8 @@ impl DaemonRuntime {
             phase: req.phase.as_str().to_owned(),
             status: status.to_owned(),
             affected_turns,
+            restored_files: Vec::new(),
+            excluded_files: Vec::new(),
         })
     }
 
@@ -1711,6 +1723,7 @@ impl DaemonRuntime {
                 req.key_alg, req.biometric_verified
             )),
             payload_blake3: Some(pending.canonical_payload_blake3()),
+            allow_session: None,
         })?;
         self.append_oc_audit(
             "srxd:approval",
@@ -2393,6 +2406,7 @@ mod tests {
             model_id: None,
             attachments: Vec::new(),
             btw: true,
+            backend_id: None,
         })?;
         assert!(btw.btw);
         assert!(
@@ -2411,6 +2425,7 @@ mod tests {
             model_id: None,
             attachments: Vec::new(),
             btw: false,
+            backend_id: None,
         })?;
         assert!(!turn.btw);
         let export = rt.handle_chat_session_export(&ChatSessionIdReq {
@@ -2926,6 +2941,7 @@ mod tests {
             title: None,
             agent_mode: Some("Plan".to_owned()),
             parent_session_id: None,
+            worktree_root: None,
         })?;
         assert!(parent_sess.title.is_empty());
         // Read-only /btw must not auto-title the session.
@@ -2937,6 +2953,7 @@ mod tests {
             model_id: None,
             attachments: Vec::new(),
             btw: true,
+            backend_id: None,
         })?;
         assert!(
             rt.handle_chat_session_get(&ChatSessionIdReq {
@@ -2954,6 +2971,7 @@ mod tests {
             model_id: None,
             attachments: Vec::new(),
             btw: false,
+            backend_id: None,
         })?;
         let parent_before = rt.handle_chat_session_get(&ChatSessionIdReq {
             session_id: parent_sess.session_id.clone(),
@@ -3015,6 +3033,7 @@ mod tests {
             title: None,
             agent_mode: None,
             parent_session_id: Some(parent_sess.session_id.clone()),
+            worktree_root: None,
         })?;
         assert_eq!(
             forked.parent_session_id.as_deref(),
@@ -3041,6 +3060,7 @@ mod tests {
             model_id: None,
             attachments: Vec::new(),
             btw: false,
+            backend_id: None,
         })?;
         let parent_after = rt.handle_chat_session_get(&ChatSessionIdReq {
             session_id: parent_sess.session_id.clone(),
@@ -3057,6 +3077,7 @@ mod tests {
                 title: None,
                 agent_mode: None,
                 parent_session_id: Some(missing_parent),
+                worktree_root: None,
             }),
             Err(DaemonError::BadRequest(_))
         ));
@@ -3174,6 +3195,7 @@ mod tests {
             repo_id: None,
             parent_session_id: None,
             agent_mode: Some("Build".to_owned()),
+            worktree_root: None,
         })?;
         let _ = rt.handle_chat_prompt(&ChatPromptReq {
             session_id: sess.session_id.clone(),
@@ -3183,6 +3205,7 @@ mod tests {
             model_id: None,
             attachments: Vec::new(),
             btw: false,
+            backend_id: None,
         })?;
         let live_digest = blake3::hash(b"").to_hex().to_string();
         let drift_err = rt.handle_chat_revert(&ChatRevertReq {

@@ -203,6 +203,14 @@ pub const WORKER_ID_LLAMA_SERVER_BYTES: [u8; 16] =
 pub const WORKER_ID_LLM_SERVE_BYTES: [u8; 16] =
     0x0194_0000_0000_7000_8000_0000_0000_0003u128.to_be_bytes();
 
+/// Deterministic `WorkerId` bytes for per-worktree `srx-agent worker` (`0x0194_0000_0000_7000_8000_0000_0000_0009`).
+pub const WORKER_ID_CHAT_AGENT_BYTES: [u8; 16] =
+    0x0194_0000_0000_7000_8000_0000_0000_0009u128.to_be_bytes();
+
+/// Deterministic `WorkerId` bytes for `srx-proxy` (`0x0194_0000_0000_7000_8000_0000_0000_000A`).
+pub const WORKER_ID_PROXY_BYTES: [u8; 16] =
+    0x0194_0000_0000_7000_8000_0000_0000_000Au128.to_be_bytes();
+
 /// Opaque credential pool account handle with redacted `Debug`.
 #[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(transparent)]

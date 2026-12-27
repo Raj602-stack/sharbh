@@ -1294,6 +1294,7 @@ pub fn cmd_approval(action: ApprovalAction) -> Result<(), String> {
                     actor,
                     note,
                     payload_blake3: None,
+                    allow_session: None,
                 },
             )?;
             emit(

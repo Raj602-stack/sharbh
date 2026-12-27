@@ -3913,6 +3913,7 @@ mod tests {
                 actor: "operator".to_owned(),
                 note: None,
                 payload_blake3: bound.payload_blake3,
+                allow_session: None,
             })
             .unwrap_or_else(|e| panic!("decide approval: {e}"));
         assert_eq!(decided.status, "allowed");
@@ -3952,6 +3953,7 @@ mod tests {
                     actor: "op".to_owned(),
                     note: None,
                     payload_blake3: Some([0u8; 32]),
+                    allow_session: None,
                 })
                 .is_err()
         );
@@ -3966,6 +3968,7 @@ mod tests {
                     actor: "op".to_owned(),
                     note: None,
                     payload_blake3: Some(wrong),
+                    allow_session: None,
                 })
                 .is_err()
         );
@@ -3982,6 +3985,7 @@ mod tests {
                 actor: "op".to_owned(),
                 note: Some("verified".to_owned()),
                 payload_blake3: Some(expected),
+                allow_session: None,
             })
             .unwrap_or_else(|e| panic!("decide: {e}"));
         assert_eq!(decided.status, "allowed");
@@ -4048,6 +4052,7 @@ mod tests {
                     actor: "op".to_owned(),
                     note: None,
                     payload_blake3: r1.payload_blake3,
+                    allow_session: None,
                 })
                 .is_err()
         );
@@ -4072,6 +4077,7 @@ mod tests {
                     actor: "op".to_owned(),
                     note: None,
                     payload_blake3: None,
+                    allow_session: None,
                 })
                 .is_err()
         );
@@ -4096,6 +4102,7 @@ mod tests {
                     actor: "op".to_owned(),
                     note: None,
                     payload_blake3: r3.payload_blake3,
+                    allow_session: None,
                 })
                 .is_err()
         );

@@ -816,6 +816,7 @@ impl SharbhDesktopView {
                     model_id: None,
                     attachments: Vec::new(),
                     btw,
+                    backend_id: None,
                 });
                 let result = prompt_res.map(|resp| {
                     let nodes = if btw {
@@ -918,6 +919,7 @@ impl SharbhDesktopView {
                         model_id: None,
                         attachments: Vec::new(),
                         btw,
+                        backend_id: None,
                     })
                     .map(|resp| {
                         let nodes = if btw {

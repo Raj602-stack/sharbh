@@ -1,10 +1,10 @@
 //! Isolated `0700` `ghost-odb` storage, rollback guard, and crash garbage collection (`FF-004`, `VCS-04, 11`).
 
 use crate::audit::is_bidi_override;
-use crate::gix_reader::{probe_ref_backend, probe_repo_algo};
 use crate::runner::{
     HardenedGitRunner, oid_to_hex, parse_oid_hex, validate_ref_name, validate_single_segment,
 };
+use crate::runner::{probe_ref_backend, probe_repo_algo};
 use crate::schema::validate_canonical_oid;
 use crate::{GhostCommit, RefBackend, VcsError};
 use serde::{Deserialize, Serialize};

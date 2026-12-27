@@ -8,6 +8,10 @@ repository.workspace = true
 authors.workspace = true
 description = "Lock-free gix reads, hardened git writes, CoW worktrees, PlainFolder guard, and Refinery queue."
 
+[features]
+default = ["gix-read"]
+gix-read = ["dep:gix"]
+
 [lints]
 workspace = true
 
@@ -17,7 +21,7 @@ srx-sys.workspace = true
 srx-policy.workspace = true
 # gix 0.90 (MSRV 1.88) resolves all 15 gix/gix-* Dependabot advisories
 # and uses the crate-scoped zlib-rs Zlib exception in deny.toml.
-gix = { version = "0.90", default-features = false, features = ["revision", "index", "sha1"] }
+gix = { version = "0.90", default-features = false, features = ["revision", "index", "sha1"], optional = true }
 serde = { workspace = true, features = ["std"] }
 serde_json.workspace = true
 sha2 = { workspace = true, features = ["std"] }

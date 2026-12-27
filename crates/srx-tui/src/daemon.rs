@@ -319,6 +319,7 @@ impl DaemonBridge {
                 model_id: None,
                 attachments: Vec::new(),
                 btw,
+                backend_id: None,
             };
             let raw = client
                 .call_raw(
@@ -1840,6 +1841,7 @@ impl DaemonBridge {
         let body = serde_json::to_vec(&srx_proto::EventsSubscribeReq {
             last_seq,
             topics: vec!["quota.updated".to_owned()],
+            session_id: None,
         })
         .map_err(|e| e.to_string())?;
         let _ack = client
@@ -3614,6 +3616,7 @@ impl DaemonBridge {
                     actor: "tui-operator".to_owned(),
                     note,
                     payload_blake3: None,
+                    allow_session: None,
                 })?;
                 let _ = Self::new(self.state_dir.clone()).sync_into(app);
                 let summary = app.scrub_text(&format!(

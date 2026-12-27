@@ -1,7 +1,7 @@
 //! Hardened out-of-process `git` runner, capability probe, and ref/OID validators (`VCS-01, 02, 10, 12`).
 
-use crate::VcsError;
 use crate::audit::{is_bidi_override, is_blocked_config_entry};
+use crate::{RefBackend, VcsError};
 use srx_proto::{Oid, RepoHashAlgo};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -1051,6 +1051,56 @@ const fn hex_nibble(b: u8) -> Option<u8> {
         b'a'..=b'f' => Some(b - b'a' + 10),
         b'A'..=b'F' => Some(b - b'A' + 10),
         _ => None,
+    }
+}
+
+pub(crate) fn probe_repo_algo(
+    runner: &HardenedGitRunner,
+    repo_root: &Path,
+) -> Result<RepoHashAlgo, VcsError> {
+    let (code, stdout, stderr) =
+        runner.run_status(repo_root, &["rev-parse", "--show-object-format"], &[])?;
+    if code != 0 {
+        let err = stderr_tail(&stderr);
+        let lower = err.to_ascii_lowercase();
+        if lower.contains("unrecognized") || lower.contains("unknown option") {
+            return Ok(RepoHashAlgo::Sha1);
+        }
+        return Err(VcsError::SubprocessFailed {
+            exit_code: code,
+            stderr_tail: err,
+        });
+    }
+    let fmt = String::from_utf8_lossy(&stdout);
+    if fmt.trim().eq_ignore_ascii_case("sha256") {
+        Ok(RepoHashAlgo::Sha256)
+    } else {
+        Ok(RepoHashAlgo::Sha1)
+    }
+}
+
+pub(crate) fn probe_ref_backend(
+    runner: &HardenedGitRunner,
+    repo_root: &Path,
+) -> Result<RefBackend, VcsError> {
+    let (code, stdout, stderr) =
+        runner.run_status(repo_root, &["rev-parse", "--show-ref-format"], &[])?;
+    if code != 0 {
+        let err = stderr_tail(&stderr);
+        let lower = err.to_ascii_lowercase();
+        if lower.contains("unrecognized") || lower.contains("unknown option") {
+            return Ok(RefBackend::Files);
+        }
+        return Err(VcsError::SubprocessFailed {
+            exit_code: code,
+            stderr_tail: err,
+        });
+    }
+    let fmt = String::from_utf8_lossy(&stdout);
+    if fmt.trim().eq_ignore_ascii_case("reftable") {
+        Ok(RefBackend::Reftable)
+    } else {
+        Ok(RefBackend::Files)
     }
 }
 

@@ -1719,6 +1719,9 @@ mod tests {
             tainted: false,
             payload_cas_hex: String::new(),
             created_ns: 0,
+            turn_id: None,
+            tool_calls: Vec::new(),
+            cas_truncated: false,
         };
 
         for idx in 1..=5 {

@@ -1496,6 +1496,7 @@ fn dispatch_inbound(
                     EventsSubscribeReq {
                         last_seq: 0,
                         topics: Vec::new(),
+                        session_id: None,
                     }
                 } else {
                     match serde_json::from_slice::<EventsSubscribeReq>(&env.body_bytes) {

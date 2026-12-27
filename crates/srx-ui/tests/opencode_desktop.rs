@@ -87,6 +87,7 @@ mod unix_ui_opencode_tests {
                 model_id: None,
                 attachments: Vec::new(),
                 btw: false,
+                backend_id: None,
             })
             .unwrap_or_else(|e| panic!("send_chat_prompt: {e}"));
         assert!(!p.btw);
@@ -105,6 +106,7 @@ mod unix_ui_opencode_tests {
                 model_id: None,
                 attachments: Vec::new(),
                 btw: true,
+                backend_id: None,
             })
             .unwrap_or_else(|e| panic!("send btw: {e}"));
         assert!(btw.btw);
@@ -291,6 +293,7 @@ mod unix_ui_opencode_tests {
                 model_id: None,
                 attachments: Vec::new(),
                 btw: false,
+                backend_id: None,
             })
             .unwrap_or_else(|e| panic!("send queued prompt: {e}"));
         let cancel_id = queued.inbox_id.unwrap_or(1);
@@ -377,6 +380,7 @@ mod unix_ui_opencode_tests {
                 model_id: None,
                 attachments: Vec::new(),
                 btw: false,
+                backend_id: None,
             })
             .unwrap_or_else(|e| panic!("prompt forked session: {e}"));
         let parent_after_fork = client

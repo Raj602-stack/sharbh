@@ -1841,6 +1841,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                         model_id: validated_model.clone(),
                         attachments: Vec::new(),
                         btw: trimmed.starts_with("/btw"),
+                        backend_id: None,
                     },
                 )?;
                 Some((sid, resp.assistant_text))

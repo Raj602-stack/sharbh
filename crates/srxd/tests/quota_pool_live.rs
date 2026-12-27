@@ -524,6 +524,7 @@ async fn live_uds_bump_quota_revision_pushes_quota_updated_over_events_subscribe
         let sub_req = serde_json::to_vec(&EventsSubscribeReq {
             last_seq: 0,
             topics: vec!["quota.updated".to_owned()],
+            session_id: None,
         })
         .unwrap_or_else(|e| panic!("encode sub: {e}"));
         let _ = sub

@@ -58,6 +58,7 @@ impl SharbhDesktopView {
                 actor: "desktop-user".to_owned(),
                 note: None,
                 payload_blake3: bound_digest,
+                allow_session: None,
             }))?;
         let verb = if allow { "Approved" } else { "Denied" };
         self.status_message = format!("{verb} {approval_id}.");

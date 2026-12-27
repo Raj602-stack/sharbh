@@ -1993,6 +1993,7 @@ impl DesktopDaemonClient {
                     let Ok(body) = serde_json::to_vec(&srx_proto::EventsSubscribeReq {
                         last_seq: 0,
                         topics: vec!["quota.updated".to_owned()],
+                        session_id: None,
                     }) else {
                         return;
                     };
@@ -2049,6 +2050,7 @@ impl DesktopDaemonClient {
         let body = serde_json::to_vec(&srx_proto::EventsSubscribeReq {
             last_seq,
             topics: vec!["quota.updated".to_owned()],
+            session_id: None,
         })
         .map_err(|e| SurfaceError::Platform(e.to_string()))?;
         let _ack = client

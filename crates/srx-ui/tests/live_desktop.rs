@@ -749,6 +749,7 @@ mod unix_desktop_tests {
                                     actor: "desktop".to_owned(),
                                     note: None,
                                     payload_blake3: None,
+                                    allow_session: None,
                                 });
                                 let ap = PendingApprovalRecord {
                                     id: req.approval_id,
@@ -1241,6 +1242,7 @@ mod unix_desktop_tests {
                 actor: "desktop".to_owned(),
                 note: None,
                 payload_blake3: None,
+                allow_session: None,
             }))
             .unwrap_or_else(|e| panic!("decide approval: {e}"));
         assert!(matches!(decided, DesktopLiveResult::Approval(a) if a.status == "allowed"));
@@ -1273,6 +1275,7 @@ mod unix_desktop_tests {
                 actor: "tv".to_owned(),
                 note: None,
                 payload_blake3: None,
+                allow_session: None,
             })),
             Err(SurfaceError::TvKioskReadOnly)
         ));

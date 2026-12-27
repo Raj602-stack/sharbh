@@ -219,6 +219,7 @@ bitflags! {
         const ROAM_PARITY_V1        = 1 << 38;
         const PROTOCOL_WAVE1_V1     = 1 << 39;
         const PROTOCOL_WAVE2_V1     = 1 << 40;
+        const CHAT_STREAM_V1        = 1 << 41;
     }
 }
 
@@ -408,6 +409,17 @@ pub mod rpc_kind {
     pub const CMD_PTC_WORKER_DONE: u16 = crate::ptc::CMD_PTC_WORKER_DONE;
     pub const CMD_PTC_WORKER_CANCEL: u16 = crate::ptc::CMD_PTC_WORKER_CANCEL;
     pub const CMD_MCP_SEARCH: u16 = crate::ptc::CMD_MCP_SEARCH;
+    pub const CMD_CHAT_BACKEND_LIST: u16 = crate::daemon_rpc::CMD_CHAT_BACKEND_LIST;
+    // Chat execution worker RPCs (`CapFlags::CHAT_STREAM_V1 = 1 << 41`, `0x0380..=0x0387`, disjoint from `design/protocols.md` `0x0346..=0x037F`).
+    pub const CMD_CHAT_WORKER_REGISTER: u16 = crate::daemon_rpc::CMD_CHAT_WORKER_REGISTER;
+    pub const CMD_CHAT_WORKER_TURN_START: u16 = crate::daemon_rpc::CMD_CHAT_WORKER_TURN_START;
+    pub const CMD_CHAT_WORKER_CANCEL: u16 = crate::daemon_rpc::CMD_CHAT_WORKER_CANCEL;
+    pub const CMD_CHAT_WORKER_EVENT: u16 = crate::daemon_rpc::CMD_CHAT_WORKER_EVENT;
+    pub const CMD_CHAT_WORKER_APPROVAL_DECISION: u16 =
+        crate::daemon_rpc::CMD_CHAT_WORKER_APPROVAL_DECISION;
+    pub const CMD_CHAT_WORKER_CHECKPOINT: u16 = crate::daemon_rpc::CMD_CHAT_WORKER_CHECKPOINT;
+    pub const CMD_CHAT_WORKER_REVERT: u16 = crate::daemon_rpc::CMD_CHAT_WORKER_REVERT;
+    pub const CMD_CHAT_WORKER_MINT_RECEIPT: u16 = crate::daemon_rpc::CMD_CHAT_WORKER_MINT_RECEIPT;
     pub const CMD_MCP_STATUS: u16 = crate::daemon_rpc::CMD_MCP_STATUS;
     pub const CMD_MCP_PROBE: u16 = crate::daemon_rpc::CMD_MCP_PROBE;
     pub const CMD_MCP_GRANT: u16 = crate::daemon_rpc::CMD_MCP_GRANT;
