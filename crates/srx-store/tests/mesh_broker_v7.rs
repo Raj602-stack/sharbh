@@ -9,8 +9,8 @@ use srx_kernel::{
 use srx_store::{
     AuditStore, KERNEL_SCHEMA_VERSION, KERNEL_V1_DDL, KERNEL_V2_DDL,
     KERNEL_V2_SINGLE_HEAVY_GPU_INDEX_DDL, KERNEL_V3_DDL, KERNEL_V4_DDL, KERNEL_V5_DDL,
-    KERNEL_V5_USER_VERSION, KERNEL_V6_DDL, KERNEL_V6_USER_VERSION, KERNEL_V13_TABLE_COUNT,
-    KERNEL_V13_USER_VERSION, KernelStore, migration_backup_path_for,
+    KERNEL_V5_USER_VERSION, KERNEL_V6_DDL, KERNEL_V6_USER_VERSION, KERNEL_V14_TABLE_COUNT,
+    KERNEL_V14_USER_VERSION, KernelStore, migration_backup_path_for,
 };
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -48,14 +48,14 @@ fn gpu_req(holder_byte: u8, prio: ResourcePriority, gpu_bytes: u64, pid: u32) ->
 #[test]
 fn fresh_init_uses_v8_and_66_tables() -> Result<(), String> {
     let store = KernelStore::open_in_memory().map_err(|e| e.to_string())?;
-    assert_eq!(KERNEL_SCHEMA_VERSION, KERNEL_V13_USER_VERSION);
+    assert_eq!(KERNEL_SCHEMA_VERSION, KERNEL_V14_USER_VERSION);
     assert_eq!(
         store.user_version().map_err(|e| e.to_string())?,
-        KERNEL_V13_USER_VERSION
+        KERNEL_V14_USER_VERSION
     );
     assert_eq!(
         store.table_count().map_err(|e| e.to_string())?,
-        KERNEL_V13_TABLE_COUNT
+        KERNEL_V14_TABLE_COUNT
     );
     Ok(())
 }
@@ -78,13 +78,13 @@ fn v5_and_v6_migrations_create_pre_v8_bak_and_reject_downgrade() -> Result<(), S
         let store = KernelStore::open(&db).map_err(|e| e.to_string())?;
         assert_eq!(
             store.user_version().map_err(|e| e.to_string())?,
-            KERNEL_V13_USER_VERSION
+            KERNEL_V14_USER_VERSION
         );
         assert_eq!(
             store.table_count().map_err(|e| e.to_string())?,
-            KERNEL_V13_TABLE_COUNT
+            KERNEL_V14_TABLE_COUNT
         );
-        let bak = migration_backup_path_for(&db, KERNEL_V13_USER_VERSION);
+        let bak = migration_backup_path_for(&db, KERNEL_V14_USER_VERSION);
         assert!(bak.exists(), "missing expected backup {}", bak.display());
         let _ = fs::remove_dir_all(&dir);
     }

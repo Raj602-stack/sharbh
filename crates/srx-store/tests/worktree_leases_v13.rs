@@ -2,14 +2,14 @@
 #![deny(rust_2018_idioms)]
 
 //! Migration, pre-DDL backup hold, path validation, uniqueness, and crash-recovery reaper tests
-//! for `KERNEL_V13_USER_VERSION = 13` (`worktree_leases`).
+//! for `KERNEL_V14_USER_VERSION = 13` (`worktree_leases`).
 
 use rusqlite::{Connection, OpenFlags};
 use srx_store::{
     KERNEL_SCHEMA_VERSION, KERNEL_V1_DDL, KERNEL_V2_DDL, KERNEL_V2_SINGLE_HEAVY_GPU_INDEX_DDL,
     KERNEL_V3_DDL, KERNEL_V4_DDL, KERNEL_V5_DDL, KERNEL_V6_DDL, KERNEL_V7_DDL, KERNEL_V8_DDL,
     KERNEL_V9_DDL, KERNEL_V10_DDL, KERNEL_V11_DDL, KERNEL_V12_DDL, KERNEL_V12_USER_VERSION,
-    KERNEL_V13_TABLE_COUNT, KERNEL_V13_USER_VERSION, KernelStore, MIGRATION_BACKUP_HOLD_NS,
+    KERNEL_V14_TABLE_COUNT, KERNEL_V14_USER_VERSION, KernelStore, MIGRATION_BACKUP_HOLD_NS,
     PtcCheckpointRow, migration_backup_path_for,
 };
 use std::fs;
@@ -22,7 +22,7 @@ const TWENTY_FOUR_HOURS_NS: i64 = 24 * 60 * 60 * 1_000_000_000;
 #[test]
 fn v12_to_v13_migration_preserves_ptc_and_roam_and_holds_backup_24h() -> TestResult {
     assert_eq!(MIGRATION_BACKUP_HOLD_NS, TWENTY_FOUR_HOURS_NS);
-    assert_eq!(KERNEL_SCHEMA_VERSION, KERNEL_V13_USER_VERSION);
+    assert_eq!(KERNEL_SCHEMA_VERSION, KERNEL_V14_USER_VERSION);
 
     let dir = std::env::temp_dir().join(format!("srx-store-v13-mig-{}", Uuid::now_v7()));
     fs::create_dir_all(&dir)?;
@@ -76,12 +76,12 @@ fn v12_to_v13_migration_preserves_ptc_and_roam_and_holds_backup_24h() -> TestRes
 
     let t0 = 5_000_000_000i64;
     let store = KernelStore::open_at(&db_path, t0)?;
-    assert_eq!(store.user_version()?, KERNEL_V13_USER_VERSION);
-    assert_eq!(store.table_count()?, KERNEL_V13_TABLE_COUNT);
+    assert_eq!(store.user_version()?, KERNEL_V14_USER_VERSION);
+    assert_eq!(store.table_count()?, KERNEL_V14_TABLE_COUNT);
     assert!(store.get_ptc_checkpoint([0x31; 16])?.is_some());
     assert_eq!(store.list_roam_places(false, 20)?.len(), 1);
 
-    let bak = migration_backup_path_for(&db_path, KERNEL_V13_USER_VERSION);
+    let bak = migration_backup_path_for(&db_path, KERNEL_V14_USER_VERSION);
     assert!(bak.is_file(), "missing v13 backup: {}", bak.display());
     #[cfg(unix)]
     {

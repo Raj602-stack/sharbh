@@ -9,8 +9,8 @@ use crate::ddl::{
     KERNEL_V7_USER_VERSION, KERNEL_V8_DDL, KERNEL_V8_USER_VERSION, KERNEL_V9_DDL,
     KERNEL_V9_USER_VERSION, KERNEL_V10_DDL, KERNEL_V10_USER_VERSION, KERNEL_V11_DDL,
     KERNEL_V11_USER_VERSION, KERNEL_V12_DDL, KERNEL_V12_USER_VERSION, KERNEL_V13_DDL,
-    KERNEL_V13_USER_VERSION, apply_pragmas, chmod_sidecars_0600_nofollow, is_invisible_format,
-    open_db_nofollow,
+    KERNEL_V13_USER_VERSION, KERNEL_V14_DDL, KERNEL_V14_USER_VERSION, apply_pragmas,
+    chmod_sidecars_0600_nofollow, is_invisible_format, open_db_nofollow,
 };
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde_json::json;
@@ -621,10 +621,10 @@ impl KernelStore {
                     }
                     if live_ver == 0 {
                         conn.execute_batch(&format!(
-                            "{KERNEL_V1_DDL}\n{KERNEL_V2_DDL}\n{KERNEL_V2_SINGLE_HEAVY_GPU_INDEX_DDL}\n{KERNEL_V3_DDL}\n{KERNEL_V4_DDL}\n{KERNEL_V5_DDL}\n{KERNEL_V6_DDL}\n{KERNEL_V7_DDL}\n{KERNEL_V8_DDL}\n{KERNEL_V9_DDL}\n{KERNEL_V10_DDL}\n{KERNEL_V11_DDL}\n{KERNEL_V12_DDL}\n{KERNEL_V13_DDL}\nPRAGMA user_version = {KERNEL_SCHEMA_VERSION};"
+                            "{KERNEL_V1_DDL}\n{KERNEL_V2_DDL}\n{KERNEL_V2_SINGLE_HEAVY_GPU_INDEX_DDL}\n{KERNEL_V3_DDL}\n{KERNEL_V4_DDL}\n{KERNEL_V5_DDL}\n{KERNEL_V6_DDL}\n{KERNEL_V7_DDL}\n{KERNEL_V8_DDL}\n{KERNEL_V9_DDL}\n{KERNEL_V10_DDL}\n{KERNEL_V11_DDL}\n{KERNEL_V12_DDL}\n{KERNEL_V13_DDL}\n{KERNEL_V14_DDL}\nPRAGMA user_version = {KERNEL_SCHEMA_VERSION};"
                         ))
                         .map_err(|e| {
-                            KernelError::Storage(format!("kernel v13 init failed: {e}"))
+                            KernelError::Storage(format!("kernel v14 init failed: {e}"))
                         })?;
                     }
                     Ok(())
@@ -1518,6 +1518,70 @@ impl KernelStore {
                                 conn,
                                 backup_path_created,
                                 KernelError::Storage(format!("kernel v12->v13 commit failed: {e}")),
+                            );
+                        }
+                    }
+                    Err(e) => return restore_backup(conn, backup_path_created, e),
+                }
+            }
+            let ver_after_v13: u32 = conn
+                .pragma_query_value(None, "user_version", |row| row.get(0))
+                .map_err(|e| {
+                    KernelError::Storage(format!("read user_version after v13 failed: {e}"))
+                })?;
+            if ver_after_v13 == KERNEL_V13_USER_VERSION {
+                if let Err(e) = conn.execute_batch("BEGIN IMMEDIATE;") {
+                    return restore_backup(
+                        conn,
+                        backup_path_created,
+                        KernelError::Storage(format!("kernel v13->v14 begin failed: {e}")),
+                    );
+                }
+                let result = (|| -> Result<(), KernelError> {
+                    let live_ver: u32 = conn
+                        .pragma_query_value(None, "user_version", |row| row.get(0))
+                        .map_err(|e| {
+                            KernelError::Storage(format!("read user_version failed: {e}"))
+                        })?;
+                    if live_ver > KERNEL_SCHEMA_VERSION {
+                        return Err(KernelError::Storage(format!(
+                            "unsupported future user_version {live_ver} (max {KERNEL_SCHEMA_VERSION})"
+                        )));
+                    }
+                    if live_ver == KERNEL_V13_USER_VERSION {
+                        conn.execute_batch(&format!(
+                            "{KERNEL_V14_DDL}\nPRAGMA user_version = {KERNEL_V14_USER_VERSION};"
+                        ))
+                        .map_err(|e| {
+                            KernelError::Storage(format!("kernel v13->v14 ddl failed: {e}"))
+                        })?;
+                        if let Some(ref bpath) = backup_path_created {
+                            let bstr = bpath.to_string_lossy().into_owned();
+                            conn.execute(
+                                "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?1, ?2)",
+                                params![MIGRATION_BACKUP_PATH_KEY, bstr],
+                            )
+                            .map_err(|e| {
+                                KernelError::Storage(format!("store migration backup path: {e}"))
+                            })?;
+                            conn.execute(
+                                "INSERT OR REPLACE INTO schema_meta (key, value) VALUES (?1, ?2)",
+                                params![MIGRATION_COMPLETED_NS_KEY, now_ns.to_string()],
+                            )
+                            .map_err(|e| {
+                                KernelError::Storage(format!("store migration completed_ns: {e}"))
+                            })?;
+                        }
+                    }
+                    Ok(())
+                })();
+                match result {
+                    Ok(()) => {
+                        if let Err(e) = conn.execute_batch("COMMIT;") {
+                            return restore_backup(
+                                conn,
+                                backup_path_created,
+                                KernelError::Storage(format!("kernel v13->v14 commit failed: {e}")),
                             );
                         }
                     }

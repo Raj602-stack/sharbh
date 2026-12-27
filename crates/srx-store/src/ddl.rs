@@ -290,8 +290,11 @@ pub const KERNEL_V12_USER_VERSION: u32 = 12;
 /// `srx-kernel.db` schema version for `worktree_leases` crash-recovery reaper (`Phase 1A`).
 pub const KERNEL_V13_USER_VERSION: u32 = 13;
 
-/// Active `srx-kernel.db` schema version (`user_version = 13`).
-pub const KERNEL_SCHEMA_VERSION: u32 = KERNEL_V13_USER_VERSION;
+/// `srx-kernel.db` schema version for durable live chat turns (`CapFlags::CHAT_STREAM_V1`).
+pub const KERNEL_V14_USER_VERSION: u32 = 14;
+
+/// Active `srx-kernel.db` schema version (`user_version = 14`).
+pub const KERNEL_SCHEMA_VERSION: u32 = KERNEL_V14_USER_VERSION;
 
 /// Expected total user table count in `srx-kernel.db` at `user_version = 2` (`46 + 6`).
 pub const KERNEL_V2_TABLE_COUNT: usize = 52;
@@ -328,6 +331,9 @@ pub const KERNEL_V12_TABLE_COUNT: usize = 77;
 
 /// Expected total user table count in `srx-kernel.db` at `user_version = 13` (`77 + 1`).
 pub const KERNEL_V13_TABLE_COUNT: usize = 78;
+
+/// Expected total user table count in `srx-kernel.db` at `user_version = 14` (`78 + 1`).
+pub const KERNEL_V14_TABLE_COUNT: usize = 79;
 
 /// `v1 -> v2` `ALTER TABLE` statements and additive `v0.2.0` `STRICT` tables.
 pub const KERNEL_V2_DDL: &str = r#"
@@ -823,6 +829,47 @@ CREATE INDEX idx_worktree_leases_active
 CREATE UNIQUE INDEX idx_worktree_leases_active_path
     ON worktree_leases (worktree_path)
     WHERE released_ns IS NULL;
+"#;
+
+/// `v13 -> v14` durable `chat_turns` table for live streaming, hybrid approvals, and crash recovery.
+pub const KERNEL_V14_DDL: &str = r#"
+CREATE TABLE chat_turns (
+    turn_id BLOB PRIMARY KEY CHECK (length(turn_id) = 16),
+    session_id BLOB NOT NULL CHECK (length(session_id) = 16) REFERENCES sessions(session_id) ON DELETE CASCADE,
+    turn_index INTEGER NOT NULL CHECK (turn_index >= 0),
+    worker_epoch INTEGER NOT NULL DEFAULT 0 CHECK (worker_epoch >= 0),
+    state TEXT NOT NULL CHECK (state IN ('Queued','Running','AwaitingApproval','ToolExecuting','Completed','Failed','Cancelled')),
+    error_code TEXT NULL,
+    backend_kind TEXT NOT NULL,
+    model_id TEXT NOT NULL,
+    pre_ghost_id BLOB NULL CHECK (pre_ghost_id IS NULL OR length(pre_ghost_id) = 16),
+    post_ghost_id BLOB NULL CHECK (post_ghost_id IS NULL OR length(post_ghost_id) = 16),
+    oid_algo INTEGER NOT NULL DEFAULT 1 CHECK (oid_algo IN (1, 2)),
+    pre_tree_oid BLOB NULL CHECK (pre_tree_oid IS NULL OR length(pre_tree_oid) = 32),
+    post_tree_oid BLOB NULL CHECK (post_tree_oid IS NULL OR length(post_tree_oid) = 32),
+    excluded_files_json TEXT NOT NULL DEFAULT '[]',
+    pending_approval_id BLOB NULL CHECK (pending_approval_id IS NULL OR length(pending_approval_id) = 16),
+    pending_payload_blake3 BLOB NULL CHECK (pending_payload_blake3 IS NULL OR length(pending_payload_blake3) = 32),
+    pending_tool_batch_json TEXT NULL,
+    pending_tool_index INTEGER NULL CHECK (pending_tool_index IS NULL OR pending_tool_index >= 0),
+    approval_expires_ns INTEGER NULL,
+    created_ns INTEGER NOT NULL,
+    updated_ns INTEGER NOT NULL,
+    UNIQUE (session_id, turn_index),
+    CHECK (pre_tree_oid IS NULL OR oid_algo = 2 OR substr(pre_tree_oid, 21, 12) = zeroblob(12)),
+    CHECK (post_tree_oid IS NULL OR oid_algo = 2 OR substr(post_tree_oid, 21, 12) = zeroblob(12))
+) STRICT;
+
+CREATE UNIQUE INDEX idx_chat_turns_one_active_per_session
+    ON chat_turns (session_id)
+    WHERE state IN ('Queued','Running','AwaitingApproval','ToolExecuting');
+
+CREATE INDEX idx_chat_turns_session_state
+    ON chat_turns (session_id, state, turn_index DESC);
+
+CREATE UNIQUE INDEX idx_chat_turns_pending_approval
+    ON chat_turns (pending_approval_id)
+    WHERE pending_approval_id IS NOT NULL;
 "#;
 
 /// Opens connection pragmas mandated by `specs/kernel.md` Section 3.1.
