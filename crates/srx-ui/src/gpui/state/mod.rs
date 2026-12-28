@@ -26,7 +26,7 @@ pub const MAX_WORKTREE_DIFF_BYTES: usize = 256 * 1024;
 /// Maximum hunks parsed from a single unified diff payload.
 pub const MAX_PARSED_HUNKS: usize = 512;
 /// Maximum UTF-8 bytes accepted in a single interactive input buffer (`4 KiB`).
-pub const MAX_INPUT_BUF_BYTES: usize = 4_096;
+pub const MAX_INPUT_BUF_BYTES: usize = 48 * 1024;
 
 /// Active keyboard input target inside [`SharbhDesktopView`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

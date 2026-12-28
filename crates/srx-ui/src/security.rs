@@ -865,15 +865,111 @@ fn contains_bidi_control(s: &str) -> bool {
     })
 }
 
+fn is_recognized_html_tag_name(name: &str) -> bool {
+    matches!(
+        name,
+        "a" | "b"
+            | "i"
+            | "u"
+            | "p"
+            | "s"
+            | "em"
+            | "br"
+            | "hr"
+            | "h1"
+            | "h2"
+            | "h3"
+            | "h4"
+            | "h5"
+            | "h6"
+            | "ul"
+            | "ol"
+            | "li"
+            | "tr"
+            | "td"
+            | "th"
+            | "pre"
+            | "code"
+            | "div"
+            | "span"
+            | "img"
+            | "svg"
+            | "form"
+            | "input"
+            | "link"
+            | "meta"
+            | "head"
+            | "body"
+            | "html"
+            | "table"
+            | "thead"
+            | "tbody"
+            | "style"
+            | "script"
+            | "iframe"
+            | "object"
+            | "embed"
+            | "button"
+            | "select"
+            | "option"
+            | "strong"
+            | "section"
+            | "article"
+            | "header"
+            | "footer"
+            | "nav"
+            | "main"
+            | "aside"
+            | "blockquote"
+            | "textarea"
+            | "label"
+            | "video"
+            | "audio"
+            | "source"
+            | "canvas"
+    )
+}
+
 fn strip_html_tags(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
-    let mut in_tag = false;
-    for ch in input.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' if in_tag => in_tag = false,
-            _ if !in_tag => out.push(ch),
-            _ => {}
+    let bytes = input.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b'<' {
+            let rest = &input[i + 1..];
+            if rest.starts_with("!--")
+                && let Some(end_rel) = rest.find("-->")
+            {
+                i += 1 + end_rel + 3;
+                continue;
+            }
+            let after_slash = rest.strip_prefix('/').unwrap_or(rest);
+            let name_len = after_slash
+                .bytes()
+                .take_while(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+                .count();
+            if name_len > 0 {
+                let name = &after_slash[..name_len];
+                let after_name = &after_slash[name_len..];
+                let valid_boundary = after_name
+                    .as_bytes()
+                    .first()
+                    .is_some_and(|b| b.is_ascii_whitespace() || matches!(b, b'/' | b'>'));
+                if is_recognized_html_tag_name(name)
+                    && valid_boundary
+                    && let Some(close_rel) = after_name.find('>')
+                {
+                    let slash_len = usize::from(rest.len() != after_slash.len());
+                    i += 1 + slash_len + name_len + close_rel + 1;
+                    continue;
+                }
+            }
+        }
+        if let Some(ch) = input[i..].chars().next() {
+            out.push(ch);
+            i += ch.len_utf8();
+        } else {
+            break;
         }
     }
     out

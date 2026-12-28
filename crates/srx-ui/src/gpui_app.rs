@@ -153,6 +153,9 @@ pub struct SharbhDesktopView {
     pub(crate) bg_ipc: BgIpcDispatcher,
     pub(crate) daemon_req_seq: u64,
     pub(crate) daemon_worker_drain_task: Option<Task<()>>,
+    pub chat_turn: srx_kit::ChatTurnViewState,
+    pub chat_backends: Option<srx_proto::ChatBackendListResp>,
+    pub(crate) chat_stream_worker: Option<crate::daemon_chat::DesktopChatStreamWorker>,
     pub raster_cache: crate::media::RasterLruCache,
     pub(crate) raster_decode_task: Option<Task<()>>,
     pub rail_scroll: ScrollHandle,
@@ -238,6 +241,94 @@ pub struct SharbhDesktopView {
 }
 
 impl SharbhDesktopView {
+    /// Returns `true` when a live `0x00CE` chat turn is active.
+    #[must_use]
+    pub fn has_active_chat_turn(&self) -> bool {
+        matches!(
+            self.chat_turn.phase,
+            srx_kit::ChatTurnPhase::Queued
+                | srx_kit::ChatTurnPhase::Running
+                | srx_kit::ChatTurnPhase::AwaitingApproval
+                | srx_kit::ChatTurnPhase::ToolExecuting
+        )
+    }
+
+    /// Spawns the background `0x00CE` chat stream worker when connected to `srxd`.
+    pub(crate) fn ensure_chat_stream_worker(&mut self) {
+        if self.chat_stream_worker.is_some() {
+            return;
+        }
+        let Some(sd) = self.shell.daemon_state_dir() else {
+            return;
+        };
+        let wakeup = std::sync::Arc::clone(&self.daemon_wakeup);
+        let cb: crate::daemon_chat::WakeupCallback = std::sync::Arc::new(move || wakeup.notify());
+        let worker = crate::daemon_chat::DesktopChatStreamWorker::spawn(
+            sd,
+            self.oc.active_session_id.clone(),
+            Some(cb),
+        );
+        let _ = worker.send(crate::daemon_chat::DesktopChatCommand::RefreshBackends {
+            worktree_root: None,
+            force_refresh: false,
+        });
+        self.chat_stream_worker = Some(worker);
+    }
+
+    /// Drains pending updates from the background `0x00CE` chat stream worker.
+    pub(crate) fn drain_chat_stream_updates(&mut self) -> usize {
+        let Some(worker) = self.chat_stream_worker.as_ref() else {
+            return 0;
+        };
+        let updates = worker.drain_updates();
+        let count = updates.len();
+        for upd in updates {
+            match upd {
+                crate::daemon_chat::DesktopChatUpdate::State(next) => {
+                    let prev_phase = self.chat_turn.phase;
+                    if let Some(sid) = next.session_id.clone() {
+                        self.oc.active_session_id = Some(sid);
+                    }
+                    if next.pending_approval.is_some()
+                        && self
+                            .chat_turn
+                            .pending_approval
+                            .as_ref()
+                            .map(|p| &p.approval_id)
+                            != next.pending_approval.as_ref().map(|p| &p.approval_id)
+                    {
+                        self.approval_capsule_open = true;
+                        self.approval_dwell_started_at = Some(std::time::Instant::now());
+                    } else if next.pending_approval.is_none()
+                        && self.chat_turn.pending_approval.is_some()
+                    {
+                        self.approval_capsule_open = false;
+                        self.approval_dwell_started_at = None;
+                    }
+                    if next.phase == srx_kit::ChatTurnPhase::Failed
+                        && prev_phase != srx_kit::ChatTurnPhase::Failed
+                        && let Some((code, detail)) = &next.last_error
+                    {
+                        self.status_message =
+                            crate::daemon_chat::desktop_error_banner(*code, detail);
+                    }
+                    self.chat_turn = *next;
+                }
+                crate::daemon_chat::DesktopChatUpdate::Backends(resp) => {
+                    self.chat_backends = Some(resp);
+                }
+                crate::daemon_chat::DesktopChatUpdate::UndoResult(resp) => {
+                    self.status_message = crate::daemon_chat::format_desktop_revert_summary(&resp);
+                }
+                crate::daemon_chat::DesktopChatUpdate::Notice(msg)
+                | crate::daemon_chat::DesktopChatUpdate::Error(msg) => {
+                    self.status_message = msg;
+                }
+            }
+        }
+        count
+    }
+
     /// Creates a native desktop view and runs one non-fatal daemon sync when `state_dir` is set.
     pub fn new(
         state_dir: Option<PathBuf>,
@@ -563,6 +654,9 @@ impl SharbhDesktopView {
             bg_ipc,
             daemon_req_seq: 0,
             daemon_worker_drain_task: None,
+            chat_turn: srx_kit::ChatTurnViewState::default(),
+            chat_backends: None,
+            chat_stream_worker: None,
             raster_cache: crate::media::RasterLruCache::new(),
             raster_decode_task: None,
             rail_scroll: ScrollHandle::new(),

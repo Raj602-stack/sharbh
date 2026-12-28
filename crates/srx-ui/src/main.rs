@@ -334,7 +334,7 @@ fn run() -> Result<(), String> {
         );
     }
     #[cfg(not(feature = "gpui-native"))]
-    if open_window {
+    if open_window || !explicit_headless {
         let _ = (
             state_dir,
             workspace_root,
@@ -345,7 +345,8 @@ fn run() -> Result<(), String> {
             explicit_headless,
         );
         return Err(
-            "native window mode requires srx-ui built with --features gpui-native".to_owned(),
+            "native desktop UI requires srx-ui built with --features gpui-native (pass --smoke-render, --headless-bench, or --live-status for headless mode)"
+                .to_owned(),
         );
     }
     let _ = (workspace_root, explicit_headless);

@@ -373,6 +373,7 @@ impl SharbhDesktopView {
     /// Drains completed envelopes from [`crate::daemon::DaemonWorker`] and background IPC callbacks without blocking.
     pub fn drain_daemon_worker_responses(&mut self) -> usize {
         let mut count = self.drain_bg_ipc_callbacks();
+        count += self.drain_chat_stream_updates();
         let Some(worker) = self.daemon_worker.as_ref() else {
             return count;
         };

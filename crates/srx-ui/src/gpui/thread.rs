@@ -896,6 +896,228 @@ pub fn render_thread_stage(
                     ),
             )
         })
+        .when(!kiosk && (view.has_active_chat_turn() || view.chat_turn.last_error.is_some()), |el| {
+            let blocks =
+                crate::daemon_chat::parse_chat_markdown_blocks(&view.chat_turn.assistant_text);
+            let tool_calls = view.chat_turn.tool_calls.clone();
+            let pending_approval = view.chat_turn.pending_approval.clone();
+            let error_banner = view
+                .chat_turn
+                .last_error
+                .as_ref()
+                .map(|(code, detail)| crate::daemon_chat::desktop_error_banner(*code, detail));
+            el.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .p(px(pad))
+                    .rounded(px(card_r))
+                    .bg(rgba8(chrome.bg_elevated))
+                    .border_1()
+                    .border_color(rgba8(border))
+                    .when(view.has_active_chat_turn(), |c| {
+                        c.child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgba8(chrome.accent_primary))
+                                .child(format!("Streaming ({:?})", view.chat_turn.phase)),
+                        )
+                    })
+                    .children(blocks.into_iter().map(|blk| match blk {
+                        crate::daemon_chat::ChatMarkdownBlock::Heading { text, .. } => div()
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgba8(chrome.fg_primary))
+                            .child(text),
+                        crate::daemon_chat::ChatMarkdownBlock::CodeBlock { code, .. } => div()
+                            .p_2()
+                            .rounded(px(chip_r))
+                            .bg(rgba8(chrome.bg_canvas))
+                            .text_xs()
+                            .text_color(rgba8(chrome.fg_primary))
+                            .child(code),
+                        crate::daemon_chat::ChatMarkdownBlock::BulletList(items) => div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .children(items.into_iter().map(|it| {
+                                div()
+                                    .text_xs()
+                                    .text_color(rgba8(chrome.fg_primary))
+                                    .child(format!("• {it}"))
+                            })),
+                        crate::daemon_chat::ChatMarkdownBlock::Paragraph(text) => div()
+                            .text_xs()
+                            .text_color(rgba8(chrome.fg_primary))
+                            .child(text),
+                    }))
+                    .children(tool_calls.into_iter().map(|tc| {
+                        let st = if !tc.done {
+                            "running"
+                        } else if tc.ok == Some(true) {
+                            "ok"
+                        } else {
+                            "err"
+                        };
+                        div()
+                            .text_xs()
+                            .text_color(rgba8(chrome.fg_secondary))
+                            .child(format!("[tool:{}] {st} {}", tc.tool_name, tc.args_summary))
+                    }))
+                    .when_some(error_banner, |c, banner| {
+                        c.child(
+                            div()
+                                .p_2()
+                                .rounded(px(chip_r))
+                                .bg(rgba8(chrome.bg_recessed))
+                                .text_xs()
+                                .text_color(rgba8(spec.chrome().status_fail))
+                                .child(banner),
+                        )
+                    })
+                    .when_some(pending_approval, |c, appr| {
+                        let aid_allow = appr.approval_id.clone();
+                        let dig_allow = appr.payload_blake3.clone();
+                        let aid_sess = appr.approval_id.clone();
+                        let dig_sess = appr.payload_blake3.clone();
+                        let aid_deny = appr.approval_id.clone();
+                        let dig_deny = appr.payload_blake3.clone();
+                        c.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .p_2()
+                                .rounded(px(chip_r))
+                                .bg(rgba8(chrome.bg_recessed))
+                                .border_1()
+                                .border_color(rgba8(zone1_accent_border_ref(
+                                    theme_id, chrome, intent,
+                                )))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(rgba8(chrome.fg_primary))
+                                        .child(format!("Approval required: {}", appr.summary)),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_row()
+                                        .gap_2()
+                                        .child(
+                                            div()
+                                                .id("thread-appr-allow")
+                                                .px_2()
+                                                .py_1()
+                                                .rounded(px(chip_r))
+                                                .bg(rgba8(chrome.accent_primary))
+                                                .text_xs()
+                                                .text_color(rgba8(chrome.accent_on_primary))
+                                                .cursor_pointer()
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    let dwelled = this
+                                                        .approval_dwell_started_at
+                                                        .is_some_and(|t| {
+                                                            t.elapsed().as_millis() >= 500
+                                                        });
+                                                    if !dwelled {
+                                                        this.status_message =
+                                                            "Hold 500 ms before confirming approval."
+                                                                .to_owned();
+                                                        cx.notify();
+                                                        return;
+                                                    }
+                                                    this.ensure_chat_stream_worker();
+                                                    if let Some(w) = this.chat_stream_worker.as_ref()
+                                                    {
+                                                        let _ = w.send(
+                                                            crate::daemon_chat::DesktopChatCommand::Approve {
+                                                                approval_id: aid_allow.clone(),
+                                                                allow: true,
+                                                                allow_session: false,
+                                                                payload_blake3: Some(dig_allow.clone()),
+                                                            },
+                                                        );
+                                                    }
+                                                    cx.notify();
+                                                }))
+                                                .child("Allow once"),
+                                        )
+                                        .child(
+                                            div()
+                                                .id("thread-appr-session")
+                                                .px_2()
+                                                .py_1()
+                                                .rounded(px(chip_r))
+                                                .bg(rgba8(chrome.bg_selection))
+                                                .text_xs()
+                                                .text_color(rgba8(chrome.fg_primary))
+                                                .cursor_pointer()
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    let dwelled = this
+                                                        .approval_dwell_started_at
+                                                        .is_some_and(|t| {
+                                                            t.elapsed().as_millis() >= 500
+                                                        });
+                                                    if !dwelled {
+                                                        this.status_message =
+                                                            "Hold 500 ms before confirming approval."
+                                                                .to_owned();
+                                                        cx.notify();
+                                                        return;
+                                                    }
+                                                    this.ensure_chat_stream_worker();
+                                                    if let Some(w) = this.chat_stream_worker.as_ref()
+                                                    {
+                                                        let _ = w.send(
+                                                            crate::daemon_chat::DesktopChatCommand::Approve {
+                                                                approval_id: aid_sess.clone(),
+                                                                allow: true,
+                                                                allow_session: true,
+                                                                payload_blake3: Some(dig_sess.clone()),
+                                                            },
+                                                        );
+                                                    }
+                                                    cx.notify();
+                                                }))
+                                                .child("Allow session"),
+                                        )
+                                        .child(
+                                            div()
+                                                .id("thread-appr-deny")
+                                                .px_2()
+                                                .py_1()
+                                                .rounded(px(chip_r))
+                                                .bg(rgba8(chrome.bg_elevated))
+                                                .text_xs()
+                                                .text_color(rgba8(chrome.fg_secondary))
+                                                .cursor_pointer()
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    this.ensure_chat_stream_worker();
+                                                    if let Some(w) = this.chat_stream_worker.as_ref()
+                                                    {
+                                                        let _ = w.send(
+                                                            crate::daemon_chat::DesktopChatCommand::Approve {
+                                                                approval_id: aid_deny.clone(),
+                                                                allow: false,
+                                                                allow_session: false,
+                                                                payload_blake3: Some(dig_deny.clone()),
+                                                            },
+                                                        );
+                                                    }
+                                                    cx.notify();
+                                                }))
+                                                .child("Deny"),
+                                        ),
+                                ),
+                        )
+                    }),
+            )
+        })
         .when(!kiosk, |el| {
             el.child(
                 div()
@@ -948,6 +1170,27 @@ pub fn render_thread_stage(
                             }))
                             .child(composer_text),
                     )
+                    .when(view.has_active_chat_turn(), |row| {
+                        row.child(
+                            div()
+                                .id("thread-composer-stop")
+                                .px_3()
+                                .py_1()
+                                .rounded(px(chip_r))
+                                .bg(rgba8(chrome.bg_recessed))
+                                .border_1()
+                                .border_color(rgba8(border))
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgba8(spec.chrome().status_fail))
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.oc_interrupt();
+                                    cx.notify();
+                                }))
+                                .child("Stop"),
+                        )
+                    })
                     .child(
                         div()
                             .id("thread-composer-send")

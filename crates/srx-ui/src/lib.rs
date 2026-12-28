@@ -6,6 +6,7 @@
 pub mod antigravity;
 pub mod backend;
 pub mod daemon;
+pub mod daemon_chat;
 pub mod fonts;
 #[cfg(any(feature = "gpui-native", feature = "gpui-headless"))]
 pub mod gpui;
@@ -45,6 +46,11 @@ pub use daemon::{
     WorkerWakeupFn, check_approval_dwell, desktop_plugin_approval_plan, format_approval_binding,
     is_non_reversible_approval, main_thread_ipc_calls_total, preview_orca_yaml_import,
     register_ui_main_thread, set_strict_main_thread_ipc_guard,
+};
+pub use daemon_chat::{
+    ChatMarkdownBlock, DesktopChatCommand, DesktopChatStreamWorker, DesktopChatUpdate,
+    WakeupCallback, apply_event_frame, desktop_error_banner, format_desktop_revert_summary,
+    parse_chat_markdown_blocks, parse_payload_blake3_hex,
 };
 pub use fonts::{
     DesktopFontProfile, FontFallbackReason, MAX_SIDECAR_FONT_BYTES, ResolvedFontProfile,

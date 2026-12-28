@@ -773,10 +773,8 @@ impl SharbhDesktopView {
                             view.oc.nodes = d.nodes;
                             view.oc.inbox = d.inbox;
                         }
-                        view.status_message = format!(
-                            "Revert {} {}: {} turns.",
-                            resp.phase, resp.status, resp.affected_turns
-                        );
+                        view.status_message =
+                            crate::daemon_chat::format_desktop_revert_summary(&resp);
                     }
                     Err(e) => view.status_message = format!("Revert failed: {e}"),
                 })
@@ -788,10 +786,11 @@ impl SharbhDesktopView {
     }
 
     fn oc_create_and_send_prompt(&mut self, prompt: String, btw: bool) {
+        self.ensure_chat_stream_worker();
         #[cfg(unix)]
         if let Some(sd) = self.shell.daemon_state_dir() {
             let delivery = self.oc.delivery_mode;
-            let agent_mode = self.oc.agent_mode.clone();
+            let agent_mode = srx_proto::normalize_agent_mode_alias(&self.oc.agent_mode).to_owned();
             let show_archived = self.oc.show_archived;
             let _ = self.dispatch_bg_ipc(move || {
                 let client = DesktopDaemonClient::new(sd);
@@ -900,13 +899,14 @@ impl SharbhDesktopView {
                 "Session switch refresh in progress; retry once synced.".to_owned();
             return;
         }
+        self.ensure_chat_stream_worker();
         #[cfg(unix)]
         if let (Some(sd), Some(sid)) = (
             self.shell.daemon_state_dir(),
             self.oc.active_session_id.clone(),
         ) {
             let delivery = self.oc.delivery_mode;
-            let agent_mode = self.oc.agent_mode.clone();
+            let agent_mode = srx_proto::normalize_agent_mode_alias(&self.oc.agent_mode).to_owned();
             let show_archived = self.oc.show_archived;
             let _ = self.dispatch_bg_ipc(move || {
                 let client = DesktopDaemonClient::new(sd);
