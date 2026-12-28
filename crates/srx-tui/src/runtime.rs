@@ -1068,6 +1068,96 @@ pub fn handle_key_event(
     TuiLoopAction::Continue
 }
 
+/// Reads a secret line from stdin, masking TTY input with `*` via `crossterm` raw mode.
+///
+/// Non-TTY callers (pipes/tests) read one bounded UTF-8 line (`<= 8 KiB`) and trim trailing `\r\n`.
+pub fn read_masked_secret_line(prompt: &str) -> Result<String, String> {
+    use std::io::{BufRead, IsTerminal, Read, Write};
+
+    const MAX_SECRET_INPUT_BYTES: usize = 8 * 1024;
+    let stdin = io::stdin();
+    if !stdin.is_terminal() {
+        let mut line = String::new();
+        let mut handle = stdin
+            .lock()
+            .take((MAX_SECRET_INPUT_BYTES as u64).saturating_add(2));
+        handle
+            .read_line(&mut line)
+            .map_err(|e| format!("failed to read secret from stdin: {e}"))?;
+        if line.len() > MAX_SECRET_INPUT_BYTES.saturating_add(2) {
+            return Err("secret input exceeds 8 KiB limit".to_owned());
+        }
+        while line.ends_with(['\n', '\r']) {
+            line.pop();
+        }
+        return Ok(line);
+    }
+
+    struct RawModeGuard;
+    impl Drop for RawModeGuard {
+        fn drop(&mut self) {
+            let _ = disable_raw_mode();
+        }
+    }
+
+    let mut stderr = io::stderr();
+    write!(stderr, "{prompt}").map_err(|e| format!("write prompt: {e}"))?;
+    stderr.flush().map_err(|e| format!("flush prompt: {e}"))?;
+
+    enable_raw_mode().map_err(|e| format!("enable raw mode: {e}"))?;
+    let _guard = RawModeGuard;
+    let mut secret = String::new();
+    loop {
+        match event::read().map_err(|e| format!("read key event: {e}"))? {
+            Event::Key(key) => match (key.code, key.modifiers) {
+                (KeyCode::Enter, _) => {
+                    let _ = write!(stderr, "\r\n");
+                    let _ = stderr.flush();
+                    return Ok(secret);
+                }
+                (KeyCode::Esc, _) => {
+                    let _ = write!(stderr, "\r\n");
+                    let _ = stderr.flush();
+                    return Err("cancelled by operator".to_owned());
+                }
+                (KeyCode::Char('c'), mods) if mods.contains(KeyModifiers::CONTROL) => {
+                    let _ = write!(stderr, "\r\n");
+                    let _ = stderr.flush();
+                    return Err("cancelled by operator".to_owned());
+                }
+                (KeyCode::Backspace, _) => {
+                    if secret.pop().is_some() {
+                        let _ = write!(stderr, "\x08 \x08");
+                        let _ = stderr.flush();
+                    }
+                }
+                (KeyCode::Char(c), mods)
+                    if !mods.contains(KeyModifiers::CONTROL)
+                        && !c.is_control()
+                        && secret.len().saturating_add(c.len_utf8()) <= MAX_SECRET_INPUT_BYTES =>
+                {
+                    secret.push(c);
+                    let _ = write!(stderr, "*");
+                    let _ = stderr.flush();
+                }
+                _ => {}
+            },
+            Event::Paste(text) => {
+                for c in text.chars() {
+                    if !c.is_control()
+                        && secret.len().saturating_add(c.len_utf8()) <= MAX_SECRET_INPUT_BYTES
+                    {
+                        secret.push(c);
+                        let _ = write!(stderr, "*");
+                    }
+                }
+                let _ = stderr.flush();
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Inserts pasted text into the composer without opening the `/` slash popup.
 pub fn handle_paste_event(app: &mut TuiApp, raw: &str) {
     if app.has_open_approval() || app.report_modal.is_some() || app.picker.is_some() {

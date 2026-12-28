@@ -1406,6 +1406,67 @@ pub fn set_llm_kv_quant_in_toml(
     Ok(doc.to_string())
 }
 
+/// Parses a user-facing `[network].egress_tier` slug into its canonical slug and [`EgressTier`].
+pub fn parse_user_egress_slug(raw: &str) -> Result<(&'static str, EgressTier), KernelError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "airgap-local" | "airgap_local" | "airgaplocal" => {
+            Ok(("airgap-local", EgressTier::AirgapLocal))
+        }
+        "cloud-proxy" | "cloud_proxy" | "internet-relay" | "internet_relay" => {
+            Ok(("cloud-proxy", EgressTier::InternetRelay))
+        }
+        _ => Err(KernelError::ConfigWeakenDenied(
+            "egress must be 'airgap-local' or 'cloud-proxy'".into(),
+        )),
+    }
+}
+
+/// Updates `[network].egress_tier` in a TOML document using `toml_edit`, preserving formatting.
+pub fn set_network_egress_tier_in_toml(
+    raw_toml: &str,
+    tier_slug: &str,
+) -> Result<(String, EgressTier), KernelError> {
+    let (canonical, tier) = parse_user_egress_slug(tier_slug)?;
+    let mut doc = raw_toml
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|e| KernelError::ConfigWeakenDenied(format!("malformed TOML: {e}")))?;
+    if !doc.contains_key("network") {
+        doc["network"] = toml_edit::table();
+    } else if !doc["network"].is_table() {
+        return Err(KernelError::ConfigWeakenDenied(
+            "network must be a TOML table".into(),
+        ));
+    }
+    doc["network"]["egress_tier"] = toml_edit::value(canonical);
+    Ok((doc.to_string(), tier))
+}
+
+/// Reads `[network].egress_tier` from a user TOML document if present.
+pub fn read_network_egress_tier_from_toml(
+    raw_toml: &str,
+) -> Result<Option<EgressTier>, KernelError> {
+    let doc = raw_toml
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|e| KernelError::ConfigWeakenDenied(format!("malformed TOML: {e}")))?;
+    let Some(net) = doc.get("network") else {
+        return Ok(None);
+    };
+    let Some(table) = net.as_table() else {
+        return Err(KernelError::ConfigWeakenDenied(
+            "network must be a TOML table".into(),
+        ));
+    };
+    let Some(item) = table.get("egress_tier") else {
+        return Ok(None);
+    };
+    let Some(raw) = item.as_str() else {
+        return Err(KernelError::ConfigWeakenDenied(
+            "network.egress_tier must be a string".into(),
+        ));
+    };
+    parse_user_egress_slug(raw).map(|(_, tier)| Some(tier))
+}
+
 pub trait ConfigResolver: Send + Sync {
     fn resolve(
         &self,
@@ -4285,5 +4346,36 @@ command_id = "outliner.palette"
         assert_eq!(merged.shortcuts.len(), 1);
         assert_eq!(merged.shortcuts[0].chord, "cmd+k");
         assert_eq!(merged.shortcuts[0].command_id, "outliner.palette");
+    }
+
+    #[test]
+    fn network_egress_tier_roundtrip_preserves_comments_and_rejects_invalid() {
+        let initial = "# keep this comment\n[llm]\nkv_quant = \"q8_0\"\n";
+        let (updated, tier) = set_network_egress_tier_in_toml(initial, "cloud-proxy")
+            .unwrap_or_else(|e| panic!("set cloud-proxy: {e}"));
+        assert_eq!(tier, EgressTier::InternetRelay);
+        assert!(updated.contains("# keep this comment"));
+        assert!(updated.contains("kv_quant = \"q8_0\""));
+        assert_eq!(
+            read_network_egress_tier_from_toml(&updated)
+                .unwrap_or_else(|e| panic!("read cloud-proxy: {e}")),
+            Some(EgressTier::InternetRelay)
+        );
+
+        let (back, back_tier) = set_network_egress_tier_in_toml(&updated, "airgap-local")
+            .unwrap_or_else(|e| panic!("set airgap-local: {e}"));
+        assert_eq!(back_tier, EgressTier::AirgapLocal);
+        assert_eq!(
+            read_network_egress_tier_from_toml(&back)
+                .unwrap_or_else(|e| panic!("read airgap-local: {e}")),
+            Some(EgressTier::AirgapLocal)
+        );
+
+        assert!(set_network_egress_tier_in_toml(initial, "open-internet").is_err());
+        assert_eq!(
+            read_network_egress_tier_from_toml(initial)
+                .unwrap_or_else(|e| panic!("read missing: {e}")),
+            None
+        );
     }
 }

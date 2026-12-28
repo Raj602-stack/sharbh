@@ -156,13 +156,16 @@ pub enum AuthAction {
         #[arg(long)]
         json: bool,
     },
-    /// Store an OS-keychain reference (e.g. `keychain:openai/work`) for a provider.
+    /// Store an OS-keychain reference (`keychain://<service>/<account>`) and optionally save its secret via `srx-proxy`.
     Login {
         provider: String,
         #[arg(long, default_value = "default")]
         label: String,
         #[arg(long)]
-        keyring_ref: String,
+        keyring_ref: Option<String>,
+        /// Register only the opaque reference without prompting or calling `srx-proxy --keychain-set`.
+        #[arg(long)]
+        ref_only: bool,
         #[arg(long)]
         state_dir: Option<PathBuf>,
     },
@@ -706,8 +709,159 @@ pub fn run_stats(state_dir: Option<PathBuf>, json: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Dispatches `srx models` (reads offline curated 42-provider catalog).
-pub fn run_models(provider: Option<String>, json: bool) -> Result<(), String> {
+/// Normalizes an OS-keychain reference, rewriting legacy `keychain:` to `keychain://`.
+///
+/// Returns `(canonical_ref, was_deprecated_legacy)`.
+pub fn normalize_keychain_ref(raw: &str) -> Result<(String, bool), String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.contains("..")
+        || trimmed.chars().any(srx_proto::is_invisible_or_control)
+    {
+        return Err("keyring_ref is empty or contains invalid characters".to_owned());
+    }
+    let validate_pair = |rest: &str| -> Result<(String, String), String> {
+        let Some((svc, acct)) = rest.split_once('/') else {
+            return Err("keychain ref must have format keychain://<service>/<account>".to_owned());
+        };
+        if svc.is_empty()
+            || acct.is_empty()
+            || acct.contains('/')
+            || !svc
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'-'))
+            || !acct
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'-'))
+        {
+            return Err(
+                "keychain service/account must use ASCII [A-Za-z0-9._:-] without empty segments"
+                    .to_owned(),
+            );
+        }
+        Ok((svc.to_owned(), acct.to_owned()))
+    };
+    if let Some(rest) = trimmed.strip_prefix("keychain://") {
+        let (svc, acct) = validate_pair(rest)?;
+        return Ok((format!("keychain://{svc}/{acct}"), false));
+    }
+    if let Some(rest) = trimmed.strip_prefix("keychain:") {
+        let (svc, acct) = validate_pair(rest)?;
+        return Ok((format!("keychain://{svc}/{acct}"), true));
+    }
+    for prefix in ["secret-service:", "dpapi:", "op:", "aws:", "vault:", "env:"] {
+        if trimmed.starts_with(prefix) && trimmed.len() > prefix.len() {
+            return Ok((trimmed.to_owned(), false));
+        }
+    }
+    Err(
+        "keyring_ref must use keychain://<service>/<account> (or secret-service:/dpapi:/op:/aws:/vault:/env:)"
+            .to_owned(),
+    )
+}
+
+fn find_srx_proxy_bin() -> PathBuf {
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        let sibling = dir.join(if cfg!(windows) {
+            "srx-proxy.exe"
+        } else {
+            "srx-proxy"
+        });
+        if sibling.is_file() {
+            return sibling;
+        }
+    }
+    PathBuf::from("srx-proxy")
+}
+
+fn store_secret_via_proxy(service: &str, account: &str, secret: &str) -> Result<(), String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let proxy_bin = find_srx_proxy_bin();
+    let mut child = Command::new(&proxy_bin)
+        .args(["--keychain-set", service, account])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| {
+            format!(
+                "failed to launch {} ({e}); build it with `cargo build -p srx-sandbox --features proxy --bin srx-proxy`",
+                proxy_bin.display()
+            )
+        })?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(secret.as_bytes())
+            .map_err(|e| format!("failed to write secret to srx-proxy stdin: {e}"))?;
+    }
+    let output = child
+        .wait_with_output()
+        .map_err(|e| format!("failed waiting for srx-proxy: {e}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "srx-proxy --keychain-set failed: {}",
+            stderr.trim()
+        ));
+    }
+    Ok(())
+}
+
+/// Dispatches `srx models` (queries live `0x0099` when `srxd` runs, falls back to offline catalog).
+pub fn run_models(
+    provider: Option<String>,
+    state_dir: Option<PathBuf>,
+    json: bool,
+) -> Result<(), String> {
+    let dir = default_state_dir(state_dir);
+    let live_res: Result<srx_proto::ChatBackendListResp, String> = client::rpc_call(
+        &dir,
+        SocketPlane::Client,
+        srx_proto::CMD_CHAT_BACKEND_LIST,
+        &srx_proto::ChatBackendListReq::default(),
+    );
+    if let Ok(resp) = live_res {
+        let filtered: Vec<srx_proto::BackendCandidateDto> = resp
+            .candidates
+            .into_iter()
+            .filter(|c| {
+                provider
+                    .as_deref()
+                    .is_none_or(|f| c.provider.eq_ignore_ascii_case(f))
+            })
+            .collect();
+        if json {
+            let out = serde_json::json!({
+                "mode": "live",
+                "egress_tier": resp.egress_tier,
+                "candidates": filtered,
+            });
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&out).map_err(|e| e.to_string())?
+            );
+        } else {
+            println!(
+                "Live backends (egress={}): {}",
+                resp.egress_tier,
+                filtered.len()
+            );
+            for c in &filtered {
+                let st = if c.available { "ready" } else { "unavailable" };
+                let note = c.reason.as_deref().unwrap_or("");
+                println!(
+                    "  - {} ({}/{}) [{}] {}",
+                    c.label, c.provider, c.model_id, st, note
+                );
+            }
+        }
+        return Ok(());
+    }
+
     let providers = [
         "anthropic",
         "openai",
@@ -787,17 +941,40 @@ pub fn run_auth(action: AuthAction) -> Result<(), String> {
             provider,
             label,
             keyring_ref,
+            ref_only,
             state_dir,
-        } => (
-            state_dir,
-            AuthProviderReq {
-                action: "login".to_owned(),
-                provider_id: Some(provider),
-                account_label: Some(label),
-                keyring_ref: Some(keyring_ref),
-            },
-            false,
-        ),
+        } => {
+            let raw_ref =
+                keyring_ref.unwrap_or_else(|| format!("keychain://sharbh.{provider}/{label}"));
+            let (canonical, deprecated) = normalize_keychain_ref(&raw_ref)?;
+            if deprecated {
+                eprintln!(
+                    "WARNING: legacy 'keychain:' ref normalized to '{canonical}'; update scripts to use 'keychain://'."
+                );
+            }
+            if !ref_only && let Some(rest) = canonical.strip_prefix("keychain://") {
+                let (service, account) = rest
+                    .split_once('/')
+                    .ok_or_else(|| "invalid keychain:// reference".to_owned())?;
+                let secret = zeroize::Zeroizing::new(srx_tui::read_masked_secret_line(&format!(
+                    "API key for {provider} ({label}): "
+                ))?);
+                if secret.is_empty() {
+                    return Err("API key must not be empty".to_owned());
+                }
+                store_secret_via_proxy(service, account, secret.as_str())?;
+            }
+            (
+                state_dir,
+                AuthProviderReq {
+                    action: "login".to_owned(),
+                    provider_id: Some(provider),
+                    account_label: Some(label),
+                    keyring_ref: Some(canonical),
+                },
+                false,
+            )
+        }
         AuthAction::Logout {
             provider,
             label,
@@ -2119,5 +2296,22 @@ mod tests {
         assert!(resolve_skill_topic("a/b").is_err());
         assert!(resolve_skill_topic("").is_err());
         assert!(resolve_skill_topic("does-not-exist-xyz").is_err());
+    }
+
+    #[test]
+    fn normalize_keychain_ref_rewrites_legacy_and_rejects_invalid() {
+        use super::normalize_keychain_ref;
+        assert_eq!(
+            normalize_keychain_ref("keychain://sharbh.anthropic/default"),
+            Ok(("keychain://sharbh.anthropic/default".to_owned(), false))
+        );
+        assert_eq!(
+            normalize_keychain_ref("keychain:openai/work"),
+            Ok(("keychain://openai/work".to_owned(), true))
+        );
+        assert!(normalize_keychain_ref("sk-live-secret").is_err());
+        assert!(normalize_keychain_ref("keychain://bad/../x").is_err());
+        assert!(normalize_keychain_ref("keychain://onlyservice").is_err());
+        assert!(normalize_keychain_ref("keychain://svc/a/b").is_err());
     }
 }

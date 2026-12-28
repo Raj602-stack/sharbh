@@ -51,8 +51,8 @@ pub use render::{
 pub use report::{ReportComposerModal, ReportField};
 pub use runtime::{
     MAX_COMPOSER_BUF_BYTES, TuiLoopAction, TuiRunOptions, apply_kkp_attach, dispatch_blobs_command,
-    dispatch_submitted_line, handle_key_event, handle_paste_event, resolve_esc_timeout,
-    run_interactive, write_user_surface_density, write_user_surface_profile,
+    dispatch_submitted_line, handle_key_event, handle_paste_event, read_masked_secret_line,
+    resolve_esc_timeout, run_interactive, write_user_surface_density, write_user_surface_profile,
 };
 pub use theme::{
     BUILTIN_JSON_THEME_COUNT, MAX_THEME_JSON_BYTES, MIN_THEME_CONTRAST_RATIO, ThemeSchemaColors,

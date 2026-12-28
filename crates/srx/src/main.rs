@@ -1188,6 +1188,27 @@ enum ConfigAction {
         defaults: bool,
         #[arg(long)]
         repo: Option<PathBuf>,
+        /// Override path to user `config.toml`.
+        #[arg(long)]
+        config: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Persist user-global configuration settings.
+    Set {
+        #[command(subcommand)]
+        target: ConfigSetTarget,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum ConfigSetTarget {
+    /// Set outbound network egress tier (`airgap-local` or `cloud-proxy`).
+    Egress {
+        tier: String,
+        /// Override path to user `config.toml`.
+        #[arg(long)]
+        config: Option<PathBuf>,
         #[arg(long)]
         json: bool,
     },
@@ -1871,6 +1892,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     let repo_hint = match command.as_ref() {
         Commands::Core(CoreCommands::Config { action }) => match action.as_ref() {
             ConfigAction::Show { repo, .. } => repo.as_deref(),
+            ConfigAction::Set { .. } => None,
         },
         _ => None,
     };
@@ -2315,7 +2337,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             }
             AgentCommands::Models { provider, json } => {
                 let use_json = json || cli.output_format.eq_ignore_ascii_case("json");
-                opencode_cli::run_models(provider, use_json)?;
+                opencode_cli::run_models(provider, cli.state_dir, use_json)?;
                 Ok(ExitCode::SUCCESS)
             }
             AgentCommands::Auth { action } => {
@@ -4492,13 +4514,21 @@ fn cmd_daemon(action: DaemonAction) -> Result<(), String> {
 fn cmd_config(action: ConfigAction, theme_ctx: &CliThemeContext) -> Result<(), String> {
     match action {
         ConfigAction::Show {
-            defaults: _,
+            defaults,
             repo: _,
+            config,
             json,
         } => {
-            let resolved = DefaultConfigResolver
+            let mut resolved = DefaultConfigResolver
                 .resolve(None, None, None, None, false)
                 .map_err(|e| e.to_string())?;
+            if !defaults
+                && let Some(path) = config.or_else(user_config_path)
+                && let Some(raw) = read_capped_utf8(&path, 256 * 1024)
+                && let Ok(Some(user_egress)) = srx_kernel::read_network_egress_tier_from_toml(&raw)
+            {
+                resolved.egress = user_egress;
+            }
             if json {
                 println!(
                     "{}",
@@ -4518,6 +4548,108 @@ fn cmd_config(action: ConfigAction, theme_ctx: &CliThemeContext) -> Result<(), S
                         theme_ctx.rejected_repo_style_keys.join(", ")
                     );
                 }
+            }
+            Ok(())
+        }
+        ConfigAction::Set {
+            target: ConfigSetTarget::Egress { tier, config, json },
+        } => {
+            let Some(config_path) = config.or_else(user_config_path) else {
+                return Err("cannot resolve user config.toml path; pass --config".to_owned());
+            };
+            let raw = match std::fs::symlink_metadata(&config_path) {
+                Ok(meta) if meta.file_type().is_symlink() || !meta.file_type().is_file() => {
+                    return Err(format!(
+                        "refusing symlink or non-regular config file: {}",
+                        config_path.display()
+                    ));
+                }
+                Ok(_) => read_capped_utf8(&config_path, 256 * 1024)
+                    .ok_or_else(|| format!("failed to read {}", config_path.display()))?,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    "schema_version = 1\n".to_owned()
+                }
+                Err(e) => return Err(format!("stat {}: {e}", config_path.display())),
+            };
+            let (updated_toml, effective) =
+                srx_kernel::set_network_egress_tier_in_toml(&raw, &tier)
+                    .map_err(|e| e.to_string())?;
+            let (canonical_slug, _) =
+                srx_kernel::parse_user_egress_slug(&tier).map_err(|e| e.to_string())?;
+            if let Some(parent) = config_path.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                match std::fs::symlink_metadata(parent) {
+                    Ok(meta) if meta.file_type().is_symlink() || !meta.file_type().is_dir() => {
+                        return Err(format!(
+                            "refusing symlink or non-directory config parent: {}",
+                            parent.display()
+                        ));
+                    }
+                    Ok(_) => {}
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        std::fs::create_dir_all(parent)
+                            .map_err(|err| format!("create dir {}: {err}", parent.display()))?;
+                    }
+                    Err(e) => return Err(format!("stat {}: {e}", parent.display())),
+                }
+            }
+            static EGRESS_TMP_SEQ: std::sync::atomic::AtomicU64 =
+                std::sync::atomic::AtomicU64::new(0);
+            let seq = EGRESS_TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let tmp_name = format!(
+                ".{}.tmp.{}.{seq}",
+                config_path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("config.toml"),
+                std::process::id()
+            );
+            let tmp_path = config_path.with_file_name(tmp_name);
+            let mut opts = std::fs::OpenOptions::new();
+            opts.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                opts.custom_flags(UNIX_O_NOFOLLOW).mode(0o600);
+            }
+            let mut tmp_file = opts
+                .open(&tmp_path)
+                .map_err(|e| format!("create {}: {e}", tmp_path.display()))?;
+            {
+                use std::io::Write as _;
+                if let Err(e) = tmp_file
+                    .write_all(updated_toml.as_bytes())
+                    .and_then(|()| tmp_file.sync_all())
+                {
+                    let _ = std::fs::remove_file(&tmp_path);
+                    return Err(format!("write {}: {e}", tmp_path.display()));
+                }
+            }
+            drop(tmp_file);
+            std::fs::rename(&tmp_path, &config_path).map_err(|e| {
+                let _ = std::fs::remove_file(&tmp_path);
+                format!(
+                    "rename {} -> {}: {e}",
+                    tmp_path.display(),
+                    config_path.display()
+                )
+            })?;
+            if json {
+                let payload = serde_json::json!({
+                    "egress": canonical_slug,
+                    "effective": format!("{effective:?}"),
+                    "path": config_path.to_string_lossy(),
+                });
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())?
+                );
+            } else {
+                println!(
+                    "egress={canonical_slug} effective={effective:?} path={}",
+                    config_path.display()
+                );
             }
             Ok(())
         }
