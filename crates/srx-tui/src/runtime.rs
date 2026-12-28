@@ -1797,7 +1797,12 @@ pub fn dispatch_submitted_line(
                         return TuiLoopAction::Continue;
                     };
                     match b.revert_chat(&first.session_id, phase) {
-                        Ok(r) => app.push_chat_line(&crate::chat_stream::format_revert_summary(&r)),
+                        Ok(r) => {
+                            app.push_chat_line(&crate::chat_stream::format_revert_summary_with_tag(
+                                cmd.trim_start_matches('/'),
+                                &r,
+                            ))
+                        }
                         Err(e) => {
                             app.push_chat_line(&format!("[{}] {e}", cmd.trim_start_matches('/')))
                         }
@@ -2503,7 +2508,12 @@ pub fn dispatch_submitted_line(
                         return TuiLoopAction::Continue;
                     };
                     match b.revert_chat(&first.session_id, phase) {
-                        Ok(r) => app.push_chat_line(&crate::chat_stream::format_revert_summary(&r)),
+                        Ok(r) => {
+                            app.push_chat_line(&crate::chat_stream::format_revert_summary_with_tag(
+                                cmd.trim_start_matches('/'),
+                                &r,
+                            ))
+                        }
                         Err(e) => {
                             app.push_chat_line(&format!("[{}] {e}", cmd.trim_start_matches('/')))
                         }

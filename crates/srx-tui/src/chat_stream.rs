@@ -88,11 +88,11 @@ pub fn apply_event_frame(state: &mut ChatTurnViewState, frame: &DaemonEventFrame
     true
 }
 
-/// Formats a [`ChatRevertResp`] summary including restored and excluded (`>2 MiB`) file lists.
-pub fn format_revert_summary(resp: &ChatRevertResp) -> String {
+/// Formats a [`ChatRevertResp`] summary using `tag` and including restored and excluded (`>2 MiB`) file lists.
+pub fn format_revert_summary_with_tag(tag: &str, resp: &ChatRevertResp) -> String {
     let mut line = format!(
-        "[{}] {} ({}) turns={}",
-        resp.phase, resp.status, resp.session_id, resp.affected_turns
+        "[{tag}] {} ({}) turns={}",
+        resp.status, resp.session_id, resp.affected_turns
     );
     if !resp.restored_files.is_empty() {
         line.push_str(" restored=[");
@@ -105,6 +105,11 @@ pub fn format_revert_summary(resp: &ChatRevertResp) -> String {
         line.push(']');
     }
     line
+}
+
+/// Formats a [`ChatRevertResp`] summary including restored and excluded (`>2 MiB`) file lists.
+pub fn format_revert_summary(resp: &ChatRevertResp) -> String {
+    format_revert_summary_with_tag(&resp.phase, resp)
 }
 
 /// Builds 3-path onboarding lines shown when no chat backend is ready and chat is idle.
