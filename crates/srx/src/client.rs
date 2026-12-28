@@ -7,7 +7,7 @@ use srx_proto::{CMD_PING, ErrorPayload, LocalRpcClient, ProtoError, SocketPlane}
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Structured RPC error preserving `ErrorPayload.code` for CLI exit-code mapping.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -266,73 +266,102 @@ pub fn rpc_call_empty<Resp: DeserializeOwned>(
     Err("live Windows Named Pipe client lands in Phase 1B".to_owned())
 }
 
+/// Opens a dedicated `0x00CE` event subscription stream for `topics` and optional `session_id`.
+#[cfg(unix)]
+pub fn subscribe_chat_events(
+    state_dir: &Path,
+    session_id: Option<String>,
+    last_seq: u64,
+) -> Result<LocalRpcClient, String> {
+    validate_state_dir_for_rpc(state_dir)?;
+    let sock = state_dir.join("client.sock");
+    let mut client = LocalRpcClient::connect(&sock, SocketPlane::Client).map_err(|e| {
+        format!(
+            "cannot connect to srxd event stream at {} ({e})",
+            sock.display()
+        )
+    })?;
+    let req = srx_proto::EventsSubscribeReq {
+        last_seq,
+        topics: vec!["chat.stream".to_owned()],
+        session_id,
+    };
+    let body = serde_json::to_vec(&req).map_err(|e| e.to_string())?;
+    let _ack = client
+        .call_raw(srx_proto::CMD_EVENTS_SUBSCRIBE, body)
+        .map_err(|e| format!("subscribe 0x00CE failed: {e}"))?;
+    client
+        .set_read_timeout(Some(Duration::from_millis(200)))
+        .map_err(|e| e.to_string())?;
+    Ok(client)
+}
+
 /// Starts `srxd` in the background if `client.sock` is not already reachable.
 pub fn ensure_daemon_running(state_dir: &Path, workspace_root: &Path) -> Result<PathBuf, String> {
     validate_cli_dir(state_dir, "state_dir")?;
     validate_cli_dir(workspace_root, "workspace_root")?;
-    match std::fs::symlink_metadata(state_dir) {
-        Ok(meta) if meta.file_type().is_symlink() || !meta.file_type().is_dir() => {
-            return Err(format!(
-                "state_dir '{}' must be a regular non-symlink directory",
-                state_dir.display()
-            ));
-        }
-        Ok(_) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => {
-            return Err(format!(
-                "cannot stat state_dir '{}': {e}",
-                state_dir.display()
-            ));
-        }
-    }
     let sock = state_dir.join("client.sock");
-    #[cfg(unix)]
-    if sock.exists()
-        && LocalRpcClient::connect(&sock, SocketPlane::Client)
-            .and_then(|mut c| c.call_raw(CMD_PING, Vec::new()))
-            .is_ok()
-    {
-        return Ok(sock);
-    }
-
-    let srxd_bin = find_srxd_binary();
-    #[cfg(unix)]
-    let created = !state_dir.exists();
-    std::fs::create_dir_all(state_dir).map_err(|e| e.to_string())?;
-    #[cfg(unix)]
-    if created {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(state_dir, std::fs::Permissions::from_mode(0o700))
-            .map_err(|e| format!("cannot chmod state_dir '{}': {e}", state_dir.display()))?;
-    }
-    let _child = Command::new(&srxd_bin)
-        .arg("--state-dir")
-        .arg(state_dir)
-        .arg("--workspace")
-        .arg(workspace_root)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("failed to spawn {}: {e}", srxd_bin.display()))?;
-
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while Instant::now() < deadline {
-        #[cfg(unix)]
-        if sock.exists()
-            && LocalRpcClient::connect(&sock, SocketPlane::Client)
-                .and_then(|mut c| c.call_raw(CMD_PING, Vec::new()))
-                .is_ok()
-        {
-            return Ok(sock);
-        }
-        std::thread::sleep(Duration::from_millis(25));
-    }
-    Err(format!(
-        "srxd did not become ready at {} within 3 s",
-        sock.display()
-    ))
+    let opts = srx_sys::DaemonBootOptions {
+        state_dir: state_dir.to_path_buf(),
+        startup_timeout: Duration::from_secs(5),
+        initial_backoff: Duration::from_millis(25),
+        max_backoff: Duration::from_millis(200),
+    };
+    let ws = workspace_root.to_path_buf();
+    let _outcome = srx_sys::ensure_daemon_ready(
+        &opts,
+        |dir| {
+            #[cfg(unix)]
+            {
+                let s = dir.join("client.sock");
+                if !s.exists() {
+                    return false;
+                }
+                LocalRpcClient::connect(&s, SocketPlane::Client)
+                    .and_then(|mut c| c.call_raw(CMD_PING, Vec::new()))
+                    .is_ok()
+            }
+            #[cfg(not(unix))]
+            {
+                let _ = dir;
+                false
+            }
+        },
+        move |dir| {
+            let srxd_bin = find_srxd_binary();
+            let log = srx_sys::RotatingPrivateLog::for_state_dir(dir);
+            let scrub = |line: &str| {
+                use srx_policy::SecretMatcher;
+                let (cleaned, _) = srx_policy::LinearSecretMatcher::default().redact(line);
+                cleaned
+            };
+            let _ = log.append_line(
+                &format!("spawning srxd bin={}", srxd_bin.display()),
+                Some(&scrub),
+            );
+            let stderr_cfg = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(log.path())
+                .map(Stdio::from)
+                .unwrap_or_else(|_| Stdio::null());
+            let _child = Command::new(&srxd_bin)
+                .arg("--state-dir")
+                .arg(dir)
+                .arg("--workspace")
+                .arg(&ws)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(stderr_cfg)
+                .spawn()
+                .map_err(|e| {
+                    srx_sys::SysError::Io(format!("failed to spawn {}: {e}", srxd_bin.display()))
+                })?;
+            Ok(())
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(sock)
 }
 
 fn find_srxd_binary() -> PathBuf {

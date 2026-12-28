@@ -6,12 +6,11 @@ use crate::client;
 use clap::{Args, Subcommand};
 use srx_proto::{
     AuthProviderReq, AuthProviderResp, CMD_AUTH_PROVIDER, CMD_CHAT_COMPACT, CMD_CHAT_INBOX_CANCEL,
-    CMD_CHAT_INTERRUPT, CMD_CHAT_PROMPT, CMD_CHAT_REVERT, CMD_CHAT_SESSION_CREATE,
-    CMD_CHAT_SESSION_DELETE, CMD_CHAT_SESSION_EXPORT, CMD_CHAT_SESSION_GET,
-    CMD_CHAT_SESSION_IMPORT, CMD_CHAT_SESSION_LIST, CMD_CHAT_SESSION_MOVE, CMD_CHAT_SESSION_UPDATE,
-    CMD_DIFF_COMMENT_ADD, CMD_DIFF_COMMENT_LIST, CMD_DIFF_COMMENT_RESOLVE, CMD_MACHINE_LIST,
-    CMD_MACHINE_MANAGE, CMD_PAIR_CREATE, CMD_PIN_SYNC, CMD_USAGE_SUMMARY, CMD_VOICE_SESSION,
-    ChatCompactReq, ChatCompactResp, ChatInboxCancelReq, ChatPromptReq, ChatPromptResp,
+    CMD_CHAT_INTERRUPT, CMD_CHAT_REVERT, CMD_CHAT_SESSION_CREATE, CMD_CHAT_SESSION_DELETE,
+    CMD_CHAT_SESSION_EXPORT, CMD_CHAT_SESSION_GET, CMD_CHAT_SESSION_IMPORT, CMD_CHAT_SESSION_LIST,
+    CMD_CHAT_SESSION_MOVE, CMD_CHAT_SESSION_UPDATE, CMD_DIFF_COMMENT_ADD, CMD_DIFF_COMMENT_LIST,
+    CMD_DIFF_COMMENT_RESOLVE, CMD_MACHINE_LIST, CMD_MACHINE_MANAGE, CMD_PAIR_CREATE, CMD_PIN_SYNC,
+    CMD_USAGE_SUMMARY, CMD_VOICE_SESSION, ChatCompactReq, ChatCompactResp, ChatInboxCancelReq,
     ChatRevertReq, ChatRevertResp, ChatSessionCreateReq, ChatSessionDetailResp,
     ChatSessionExportResp, ChatSessionIdReq, ChatSessionListReq, ChatSessionMoveReq,
     ChatSessionRecord, ChatSessionUpdateReq, DiffCommentAddReq, DiffCommentListReq,
@@ -249,68 +248,33 @@ pub fn run_chat_prompt(
     json: bool,
     state_dir: Option<PathBuf>,
 ) -> Result<(), String> {
+    use std::io::IsTerminal;
     let dir = default_state_dir(state_dir);
-    let sid = match session_id {
-        Some(id) => id,
-        None if continue_last => {
-            let list: Vec<ChatSessionRecord> =
-                client::rpc_call_empty(&dir, SocketPlane::Client, CMD_CHAT_SESSION_LIST)?;
-            if let Some(first) = list.first() {
-                first.session_id.clone()
-            } else {
-                let created: ChatSessionRecord = client::rpc_call(
-                    &dir,
-                    SocketPlane::Client,
-                    CMD_CHAT_SESSION_CREATE,
-                    &ChatSessionCreateReq {
-                        agent_mode: Some(agent_mode.clone()),
-                        ..Default::default()
-                    },
-                )?;
-                created.session_id
-            }
-        }
-        None => {
-            let created: ChatSessionRecord = client::rpc_call(
-                &dir,
-                SocketPlane::Client,
-                CMD_CHAT_SESSION_CREATE,
-                &ChatSessionCreateReq {
-                    agent_mode: Some(agent_mode.clone()),
-                    ..Default::default()
-                },
-            )?;
-            created.session_id
-        }
-    };
+    let workspace = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let mode = match delivery.to_ascii_lowercase().as_str() {
         "queue" => InboxDeliveryMode::Queue,
         _ => InboxDeliveryMode::Steer,
     };
-    let resp: ChatPromptResp = client::rpc_call(
-        &dir,
-        SocketPlane::Client,
-        CMD_CHAT_PROMPT,
-        &ChatPromptReq {
-            session_id: sid,
-            prompt,
-            delivery: mode,
-            agent_mode,
-            model_id,
-            attachments: Vec::new(),
-            btw,
-            backend_id: None,
-        },
-    )?;
-    if json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&resp).map_err(|e| e.to_string())?
-        );
+    let output_format = if json { "json" } else { "text" }.to_owned();
+    let code = crate::prompt_run::run_live_prompt(crate::prompt_run::PromptRunArgs {
+        state_dir: dir,
+        workspace,
+        session_id,
+        continue_last,
+        prompt,
+        model_id,
+        backend_id: None,
+        agent_mode,
+        delivery: mode,
+        btw,
+        output_format,
+        is_tty: std::io::stdin().is_terminal() && std::io::stdout().is_terminal(),
+    })?;
+    if code == std::process::ExitCode::SUCCESS {
+        Ok(())
     } else {
-        println!("{}", resp.assistant_text);
+        Err("prompt execution did not complete".to_owned())
     }
-    Ok(())
 }
 
 /// Dispatches `srx sessions`.

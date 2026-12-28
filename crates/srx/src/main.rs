@@ -28,6 +28,7 @@ mod opencode_cli;
 mod orca_cli;
 mod org;
 mod plugin;
+mod prompt_run;
 mod proximity;
 mod ptc;
 mod ref_export;
@@ -75,7 +76,7 @@ use std::process::ExitCode;
     version,
     about = "Unified Sharbh terminal UI (TTY) and scriptable CLI (subcommands or piped output).",
     subcommand_precedence_over_arg = true,
-    after_help = "Quick Start:\n  srx                              Start the interactive TUI\n  srx -p \"summarize git status\"    Run a one-shot prompt\n  srx theme list                   List all 64 Vyuha and community themes\n  srx --theme catppuccin-mocha     Run with an open-source community theme\n  srx --density compact            Override UI spacing density (compact, normal, comfortable)\n  srx doctor                       Check local runtime health and config layers"
+    after_help = "Quick Start (Core 8):\n  srx                              Start the interactive TUI\n  srx -p \"summarize git status\"    Run a live streaming prompt\n  srx auth                         Configure provider credentials\n  srx models                       List local, cloud, and BYO ACP models\n  srx sessions                     Browse or resume saved chat sessions\n  srx approval                     List or decide pending Tier-3 approvals\n  srx doctor                       Check local runtime health and config layers\n  srx-ui                           Launch the native GPUI desktop workbench"
 )]
 struct Cli {
     /// Override active theme slug (e.g. sharbh-dark, catppuccin-mocha, nord, ayu-dark, rose-pine, hc-dark).
@@ -1804,132 +1805,31 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
                 Some(raw) => Some(validate_headless_session_id(raw)?),
                 None => None,
             };
-            let live_daemon = cli
-                .state_dir
-                .as_deref()
-                .filter(|sd| sd.join("client.sock").exists());
-            let live_result: Option<(String, String)> = if let Some(sd) = live_daemon {
-                let daemon_agent_mode = match mode {
-                    "Plan" => "Plan",
-                    "Explore" => "Explore",
-                    "General" => "General",
-                    _ => "Build",
-                };
-                let sid = if let Some(existing) = validated_session_id {
-                    existing
-                } else {
-                    let created: srx_proto::ChatSessionRecord = client::rpc_call(
-                        sd,
-                        srx_proto::SocketPlane::Client,
-                        srx_proto::CMD_CHAT_SESSION_CREATE,
-                        &srx_proto::ChatSessionCreateReq {
-                            agent_mode: Some(daemon_agent_mode.to_owned()),
-                            ..srx_proto::ChatSessionCreateReq::default()
-                        },
-                    )?;
-                    created.session_id
-                };
-                let resp: srx_proto::ChatPromptResp = client::rpc_call(
-                    sd,
-                    srx_proto::SocketPlane::Client,
-                    srx_proto::CMD_CHAT_PROMPT,
-                    &srx_proto::ChatPromptReq {
-                        session_id: sid.clone(),
-                        prompt: prompt_text.clone(),
-                        delivery: srx_proto::InboxDeliveryMode::Steer,
-                        agent_mode: daemon_agent_mode.to_owned(),
-                        model_id: validated_model.clone(),
-                        attachments: Vec::new(),
-                        btw: trimmed.starts_with("/btw"),
-                        backend_id: None,
-                    },
-                )?;
-                Some((sid, resp.assistant_text))
-            } else {
-                None
+            let daemon_agent_mode = match mode {
+                "Plan" => "Plan",
+                "Explore" => "Explore",
+                "General" => "General",
+                _ => "Build",
             };
-            match fmt {
-                "json" => {
-                    if let Some((sid, assistant_text)) = live_result {
-                        println!(
-                            "{}",
-                            serde_json::json!({
-                                "prompt": prompt_text,
-                                "mode": mode,
-                                "model": model,
-                                "thinking": thinking,
-                                "sandbox": cli.sandbox,
-                                "add_dirs": cli.add_dirs,
-                                "session_id": sid,
-                                "assistant_text": assistant_text,
-                                "daemon_connected": true,
-                                "status": "completed"
-                            })
-                        );
-                    } else {
-                        println!(
-                            "{}",
-                            serde_json::json!({
-                                "prompt": prompt_text,
-                                "mode": mode,
-                                "model": model,
-                                "thinking": thinking,
-                                "sandbox": cli.sandbox,
-                                "add_dirs": cli.add_dirs,
-                                "daemon_connected": false,
-                                "status": "accepted"
-                            })
-                        );
-                    }
-                }
-                "stream-json" => {
-                    let sid_opt = live_result.as_ref().map(|(s, _)| s.as_str());
-                    println!(
-                        "{}",
-                        serde_json::json!({
-                            "event": "prompt_accepted",
-                            "mode": mode,
-                            "model": model,
-                            "thinking": thinking,
-                            "sandbox": cli.sandbox,
-                            "session_id": sid_opt,
-                            "daemon_connected": live_result.is_some(),
-                            "chars": prompt_text.len()
-                        })
-                    );
-                    if let Some((sid, assistant_text)) = live_result {
-                        println!(
-                            "{}",
-                            serde_json::json!({
-                                "event": "prompt_completed",
-                                "mode": mode,
-                                "model": model,
-                                "thinking": thinking,
-                                "session_id": sid,
-                                "assistant_text": assistant_text,
-                                "daemon_connected": true
-                            })
-                        );
-                    }
-                }
-                _ => {
-                    if let Some((sid, assistant_text)) = live_result {
-                        println!(
-                            "Completed prompt (session={sid}, mode={mode}, model={model}, thinking={thinking}, sandbox={}, extra_dirs={}):\n{assistant_text}",
-                            cli.sandbox,
-                            cli.add_dirs.len()
-                        );
-                    } else {
-                        println!(
-                            "Accepted prompt (mode={mode}, model={model}, thinking={thinking}, chars={}, sandbox={}, extra_dirs={}).",
-                            prompt_text.len(),
-                            cli.sandbox,
-                            cli.add_dirs.len()
-                        );
-                    }
-                }
-            }
-            return Ok(ExitCode::SUCCESS);
+            let _ = thinking;
+            let _ = model;
+            let is_btw = trimmed.starts_with("/btw");
+            let state_dir = cli.state_dir.clone().unwrap_or_else(default_state_dir);
+            let workspace = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+            return prompt_run::run_live_prompt(prompt_run::PromptRunArgs {
+                state_dir,
+                workspace,
+                session_id: validated_session_id,
+                continue_last: cli.continue_last,
+                prompt: prompt_text,
+                model_id: validated_model,
+                backend_id: None,
+                agent_mode: daemon_agent_mode.to_owned(),
+                delivery: srx_proto::InboxDeliveryMode::Steer,
+                btw: is_btw,
+                output_format: fmt.to_owned(),
+                is_tty: std::io::stdin().is_terminal() && std::io::stdout().is_terminal(),
+            });
         }
         if cli.smoke_render {
             let line = if cli.mini {
@@ -4521,16 +4421,37 @@ fn cmd_daemon(action: DaemonAction) -> Result<(), String> {
                 client::rpc_call_empty(&dir, srx_proto::SocketPlane::Client, srx_proto::CMD_PING);
             match live {
                 Ok(status) => {
+                    let pid = status
+                        .get("pid")
+                        .and_then(|v| v.as_u64())
+                        .and_then(|p| u32::try_from(p).ok());
+                    let rss_bytes = pid.and_then(srx_sys::detect_pid_rss_bytes);
+                    let active_workers = status
+                        .get("active_workers")
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0);
                     let out = serde_json::json!({
                         "action": "status",
                         "running": true,
+                        "pid": pid,
+                        "rss_bytes": rss_bytes,
+                        "active_workers": active_workers,
                         "state_dir": dir.display().to_string(),
+                        "client_sock": dir.join("client.sock").display().to_string(),
                         "status": status,
                     });
                     print_or_json(
                         &out,
                         json,
-                        &format!("srxd running (state_dir={})", dir.display()),
+                        &format!(
+                            "srxd running (pid={} rss={}B workers={} state_dir={})",
+                            pid.map(|p| p.to_string()).unwrap_or_else(|| "?".to_owned()),
+                            rss_bytes
+                                .map(|b| b.to_string())
+                                .unwrap_or_else(|| "?".to_owned()),
+                            active_workers,
+                            dir.display()
+                        ),
                     )
                 }
                 Err(_) => {
