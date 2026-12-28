@@ -557,6 +557,7 @@ impl AcpServer {
                         model_id: Some(sess.model.clone()),
                         attachments: Vec::new(),
                         btw: trimmed.starts_with("/btw"),
+                        backend_id: None,
                     };
                     match crate::client::rpc_call::<_, srx_proto::ChatPromptResp>(
                         dir,
