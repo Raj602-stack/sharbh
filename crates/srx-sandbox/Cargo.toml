@@ -12,6 +12,7 @@ description = "SandboxProvider facade, SSRF guard, PreviewProxy, and isolated sr
 default = []
 jail = ["srx-sandbox-sys/jail"]
 proxy = [
+    "srx-sandbox-sys/keychain",
     "dep:tokio",
     "dep:rustls",
     "dep:tokio-rustls",

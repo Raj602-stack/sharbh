@@ -777,6 +777,16 @@ fn make_opaque_request_id(session_id: SessionId, now_ns: i64) -> String {
     hex.as_str()[..32].to_owned()
 }
 
+const ANTHROPIC_API_VERSION: &str = "2023-06-01";
+
+fn should_inject_anthropic_version(
+    host: &str,
+    clean_path: &str,
+    has_anthropic_version: bool,
+) -> bool {
+    !has_anthropic_version && is_anthropic_target(host, clean_path)
+}
+
 fn is_anthropic_target(host: &str, clean_path: &str) -> bool {
     let lower = host.trim().to_ascii_lowercase();
     let norm = lower.strip_suffix('.').unwrap_or(&lower);
@@ -1226,6 +1236,7 @@ async fn handle_proxy_request(
     let mut connection_nominated: Vec<String> = Vec::new();
     let mut has_user_agent = false;
     let mut has_request_id = false;
+    let mut has_anthropic_version = false;
     for (name, val) in &header_vec {
         if name.eq_ignore_ascii_case(CONNECTION.as_str()) {
             for tok in val.split(',') {
@@ -1241,9 +1252,14 @@ async fn handle_proxy_request(
         if name.eq_ignore_ascii_case("x-request-id") && !val.trim().is_empty() {
             has_request_id = true;
         }
+        if name.eq_ignore_ascii_case("anthropic-version") && !val.trim().is_empty() {
+            has_anthropic_version = true;
+        }
     }
 
     let strip_client_auth = injected_auth.is_some();
+    let inject_anthropic_version =
+        should_inject_anthropic_version(&host, clean_path, has_anthropic_version);
     let is_bodyless_read =
         matches!(parts.method, hyper::Method::GET | hyper::Method::HEAD) && body_bytes.is_empty();
     let mut out_builder = Request::builder().method(parts.method).uri(raw_path);
@@ -1271,6 +1287,9 @@ async fn handle_proxy_request(
     }
     if let Some((hdr_name, hdr_val)) = injected_auth {
         out_builder = out_builder.header(hdr_name, hdr_val.as_str());
+    }
+    if inject_anthropic_version {
+        out_builder = out_builder.header("anthropic-version", ANTHROPIC_API_VERSION);
     }
     if !has_user_agent {
         out_builder = out_builder.header(
@@ -2228,6 +2247,28 @@ mod scrub_tests {
         assert!(matches!(
             build_pqc_required_rustls_client_config(),
             Err(SandboxError::PolicyDenied(_))
+        ));
+    }
+
+    #[test]
+    fn injects_anthropic_version_only_when_missing_on_anthropic_target() {
+        use super::{ANTHROPIC_API_VERSION, should_inject_anthropic_version};
+
+        assert_eq!(ANTHROPIC_API_VERSION, "2023-06-01");
+        assert!(should_inject_anthropic_version(
+            "api.anthropic.com",
+            "/v1/messages",
+            false
+        ));
+        assert!(!should_inject_anthropic_version(
+            "api.anthropic.com",
+            "/v1/messages",
+            true
+        ));
+        assert!(!should_inject_anthropic_version(
+            "api.openai.com",
+            "/v1/chat/completions",
+            false
         ));
     }
 }

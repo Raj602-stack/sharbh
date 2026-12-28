@@ -110,6 +110,8 @@ fn print_help() {
     println!("  srx-proxy --hub-fetch-json <path> [--pqc-strict-tls]");
     #[cfg(feature = "oci-fetch")]
     println!("  srx-proxy --oci-pull-json <path> [--pqc-strict-tls]");
+    println!("  srx-proxy --keychain-set <service> <account>");
+    println!("  srx-proxy --keychain-delete <service> <account>");
     println!("  srx-proxy --kdf-helper");
     println!("  srx-proxy --version");
     println!("  srx-proxy --help");
@@ -119,6 +121,14 @@ enum ProxyMode {
     Help,
     Version,
     KdfHelper,
+    KeychainSet {
+        service: String,
+        account: String,
+    },
+    KeychainDelete {
+        service: String,
+        account: String,
+    },
     HubFetch {
         spec_path: String,
         pqc_strict_tls: bool,
@@ -140,6 +150,8 @@ fn parse_proxy_args(args: &[String]) -> Result<ProxyMode, String> {
     let mut help = false;
     let mut version = false;
     let mut kdf_helper = false;
+    let mut keychain_set: Option<(String, String)> = None;
+    let mut keychain_delete: Option<(String, String)> = None;
     let mut hub_fetch_path: Option<String> = None;
     #[cfg(feature = "oci-fetch")]
     let mut oci_pull_path: Option<String> = None;
@@ -162,6 +174,32 @@ fn parse_proxy_args(args: &[String]) -> Result<ProxyMode, String> {
             "--kdf-helper" => {
                 kdf_helper = true;
                 i += 1;
+            }
+            "--keychain-set" => {
+                if keychain_set.is_some() {
+                    return Err("duplicate flag: --keychain-set".to_owned());
+                }
+                let Some(service) = args.get(i + 1) else {
+                    return Err("missing <service> for --keychain-set".to_owned());
+                };
+                let Some(account) = args.get(i + 2) else {
+                    return Err("missing <account> for --keychain-set".to_owned());
+                };
+                keychain_set = Some((service.clone(), account.clone()));
+                i += 3;
+            }
+            "--keychain-delete" => {
+                if keychain_delete.is_some() {
+                    return Err("duplicate flag: --keychain-delete".to_owned());
+                }
+                let Some(service) = args.get(i + 1) else {
+                    return Err("missing <service> for --keychain-delete".to_owned());
+                };
+                let Some(account) = args.get(i + 2) else {
+                    return Err("missing <account> for --keychain-delete".to_owned());
+                };
+                keychain_delete = Some((service.clone(), account.clone()));
+                i += 3;
             }
             "--hub-fetch-json" => {
                 if hub_fetch_path.is_some() {
@@ -229,6 +267,29 @@ fn parse_proxy_args(args: &[String]) -> Result<ProxyMode, String> {
     }
     if version {
         return Ok(ProxyMode::Version);
+    }
+    let has_other_mode = kdf_helper
+        || hub_fetch_path.is_some()
+        || pubkey_hex.is_some()
+        || config_path.is_some()
+        || broker_stdin_json
+        || pqc_strict_tls;
+    #[cfg(feature = "oci-fetch")]
+    let has_other_mode = has_other_mode || oci_pull_path.is_some();
+    if keychain_set.is_some() && keychain_delete.is_some() {
+        return Err("--keychain-set cannot be combined with --keychain-delete".to_owned());
+    }
+    if let Some((service, account)) = keychain_set {
+        if has_other_mode {
+            return Err("--keychain-set cannot be combined with other mode flags".to_owned());
+        }
+        return Ok(ProxyMode::KeychainSet { service, account });
+    }
+    if let Some((service, account)) = keychain_delete {
+        if has_other_mode {
+            return Err("--keychain-delete cannot be combined with other mode flags".to_owned());
+        }
+        return Ok(ProxyMode::KeychainDelete { service, account });
     }
     #[cfg(feature = "oci-fetch")]
     if kdf_helper && oci_pull_path.is_some() {
@@ -734,6 +795,10 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         ProxyMode::KdfHelper => return run_kdf_helper(),
+        ProxyMode::KeychainSet { service, account } => return run_keychain_set(&service, &account),
+        ProxyMode::KeychainDelete { service, account } => {
+            return run_keychain_delete(&service, &account);
+        }
         ProxyMode::HubFetch {
             spec_path,
             pqc_strict_tls,
@@ -793,7 +858,7 @@ fn main() -> ExitCode {
             }
         }
     } else {
-        None
+        Some(Arc::new(srx_sandbox::KeychainBrokerResolver::new()))
     };
     let tls_preflight = if run_cfg.pqc_strict_tls {
         srx_sandbox::proxy_server::build_pqc_required_rustls_client_config()
@@ -1074,6 +1139,66 @@ fn run_oci_pull(spec_path: &str, cli_pqc_strict_tls: bool) -> ExitCode {
     }
 }
 
+fn run_keychain_set(service: &str, account: &str) -> ExitCode {
+    if let Err(err) = srx_sandbox_sys::keychain::validate_keychain_segment("service", service)
+        .and_then(|()| srx_sandbox_sys::keychain::validate_keychain_segment("account", account))
+    {
+        eprintln!("ERROR: {err}");
+        return ExitCode::FAILURE;
+    }
+    let mut buf = Zeroizing::new(Vec::new());
+    if let Err(err) = std::io::stdin()
+        .take((MAX_BEARER_TOKEN_BYTES as u64).saturating_add(1))
+        .read_to_end(&mut buf)
+    {
+        eprintln!("ERROR: failed to read secret from stdin: {err}");
+        return ExitCode::FAILURE;
+    }
+    if buf.len() > MAX_BEARER_TOKEN_BYTES {
+        eprintln!("ERROR: secret exceeds {MAX_BEARER_TOKEN_BYTES} byte limit");
+        return ExitCode::FAILURE;
+    }
+    while matches!(buf.last(), Some(b'\n' | b'\r')) {
+        buf.pop();
+    }
+    let secret = match String::from_utf8(buf.to_vec()) {
+        Ok(s) => Zeroizing::new(s),
+        Err(_) => {
+            eprintln!("ERROR: secret must be valid UTF-8");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Err(err) = srx_sandbox_sys::keychain::store_secret(service, account, secret.as_str()) {
+        eprintln!("ERROR: {err}");
+        return ExitCode::FAILURE;
+    }
+    println!(
+        "{}",
+        serde_json::json!({
+            "status": "stored",
+            "ref": format!("keychain://{service}/{account}")
+        })
+    );
+    let _ = std::io::stdout().flush();
+    ExitCode::SUCCESS
+}
+
+fn run_keychain_delete(service: &str, account: &str) -> ExitCode {
+    if let Err(err) = srx_sandbox_sys::keychain::delete_secret(service, account) {
+        eprintln!("ERROR: {err}");
+        return ExitCode::FAILURE;
+    }
+    println!(
+        "{}",
+        serde_json::json!({
+            "status": "deleted",
+            "ref": format!("keychain://{service}/{account}")
+        })
+    );
+    let _ = std::io::stdout().flush();
+    ExitCode::SUCCESS
+}
+
 fn run_kdf_helper() -> ExitCode {
     let mut salt = [0u8; 32];
     if let Err(err) = std::io::stdin().read_exact(&mut salt) {
@@ -1352,5 +1477,45 @@ mod tests {
         let proxy_true: super::ProxyRunConfig = serde_json::from_value(proxy_true_json)?;
         assert!(proxy_true.pqc_strict_tls);
         Ok(())
+    }
+
+    #[test]
+    fn parses_keychain_set_and_delete_flags_and_rejects_conflicts() {
+        let set_args = vec![
+            "--keychain-set".to_owned(),
+            "sharbh.anthropic".to_owned(),
+            "default".to_owned(),
+        ];
+        match parse_proxy_args(&set_args) {
+            Ok(ProxyMode::KeychainSet { service, account }) => {
+                assert_eq!(service, "sharbh.anthropic");
+                assert_eq!(account, "default");
+            }
+            _ => panic!("expected KeychainSet mode"),
+        }
+
+        let del_args = vec![
+            "--keychain-delete".to_owned(),
+            "sharbh.openai".to_owned(),
+            "work".to_owned(),
+        ];
+        match parse_proxy_args(&del_args) {
+            Ok(ProxyMode::KeychainDelete { service, account }) => {
+                assert_eq!(service, "sharbh.openai");
+                assert_eq!(account, "work");
+            }
+            _ => panic!("expected KeychainDelete mode"),
+        }
+
+        let mut conflict = set_args.clone();
+        conflict.push("--kdf-helper".to_owned());
+        assert!(parse_proxy_args(&conflict).is_err());
+
+        let mut both = set_args;
+        both.extend(del_args);
+        assert!(parse_proxy_args(&both).is_err());
+
+        let missing = vec!["--keychain-set".to_owned(), "only-service".to_owned()];
+        assert!(parse_proxy_args(&missing).is_err());
     }
 }
