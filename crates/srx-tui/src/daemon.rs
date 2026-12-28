@@ -1123,24 +1123,66 @@ impl DaemonBridge {
         Err("UDS daemon bridge is only available on Unix".to_owned())
     }
 
+    /// Lists local loopback, cloud, and `BYO ACP` backend candidates (`CMD_CHAT_BACKEND_LIST`).
+    #[cfg(unix)]
+    pub fn list_chat_backends(
+        &self,
+        req: &srx_proto::ChatBackendListReq,
+    ) -> Result<srx_proto::ChatBackendListResp, String> {
+        self.with_client(|client| {
+            let payload = serde_json::to_vec(req).map_err(|e| e.to_string())?;
+            let raw = client
+                .call_raw(srx_proto::CMD_CHAT_BACKEND_LIST, payload)
+                .map_err(|e| e.to_string())?;
+            serde_json::from_slice(&raw).map_err(|e| e.to_string())
+        })
+    }
+
+    #[cfg(not(unix))]
+    pub fn list_chat_backends(
+        &self,
+        _req: &srx_proto::ChatBackendListReq,
+    ) -> Result<srx_proto::ChatBackendListResp, String> {
+        Err("UDS daemon bridge is only available on Unix".to_owned())
+    }
+
     /// Interrupts a running durable chat turn (`CMD_CHAT_INTERRUPT`).
     #[cfg(unix)]
     pub fn interrupt_chat(&self, session_id: &str) -> Result<(), String> {
-        let sock = self.state_dir.join("client.sock");
-        let mut client =
-            LocalRpcClient::connect(&sock, SocketPlane::Client).map_err(|e| e.to_string())?;
-        let payload = serde_json::to_vec(&srx_proto::ChatSessionIdReq {
-            session_id: session_id.to_owned(),
-        })
-        .map_err(|e| e.to_string())?;
-        let _ = client
-            .call_raw(srx_proto::CMD_CHAT_INTERRUPT, payload)
+        self.interrupt_chat_turn(session_id, None)
+    }
+
+    /// Interrupts a running durable chat turn with optional turn-id scoping (`CMD_CHAT_INTERRUPT`).
+    #[cfg(unix)]
+    pub fn interrupt_chat_turn(
+        &self,
+        session_id: &str,
+        turn_id: Option<&str>,
+    ) -> Result<(), String> {
+        self.with_client(|client| {
+            let payload = serde_json::to_vec(&srx_proto::ChatInterruptReq {
+                session_id: session_id.to_owned(),
+                turn_id: turn_id.map(str::to_owned),
+            })
             .map_err(|e| e.to_string())?;
-        Ok(())
+            let _ = client
+                .call_raw(srx_proto::CMD_CHAT_INTERRUPT, payload)
+                .map_err(|e| e.to_string())?;
+            Ok(())
+        })
     }
 
     #[cfg(not(unix))]
     pub fn interrupt_chat(&self, _session_id: &str) -> Result<(), String> {
+        Err("UDS daemon bridge is only available on Unix".to_owned())
+    }
+
+    #[cfg(not(unix))]
+    pub fn interrupt_chat_turn(
+        &self,
+        _session_id: &str,
+        _turn_id: Option<&str>,
+    ) -> Result<(), String> {
         Err("UDS daemon bridge is only available on Unix".to_owned())
     }
 
@@ -3596,27 +3638,62 @@ impl DaemonBridge {
                 Ok(summary)
             }
             "/approve" | "/deny" => {
-                let allow = cmd == "/approve";
-                let (approval_id, note) = match rest.split_once(char::is_whitespace) {
-                    Some((id, n)) => {
-                        let trimmed_note = n.trim();
-                        (
-                            id,
-                            (!trimmed_note.is_empty()).then(|| trimmed_note.to_owned()),
+                let is_approve = cmd == "/approve";
+                let first_tok = rest.split_whitespace().next().unwrap_or("");
+                let pending_from_stream = app.chat_turn.pending_approval.clone();
+                let pending_from_modal = app.approval_modal.as_ref().map(|m| {
+                    let id = m.approval_id_override.clone().unwrap_or_else(|| {
+                        let b = m.card.request_id;
+                        format!(
+                            "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+                            b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10],
+                            b[11], b[12], b[13], b[14], b[15]
                         )
-                    }
-                    None => (rest, None),
-                };
-                if approval_id.trim().is_empty() {
-                    return Err(format!("usage: {cmd} <approval_id> [note...]"));
-                }
+                    });
+                    (id, m.payload_blake3.clone())
+                });
+                let is_shorthand = matches!(first_tok, "" | "allow" | "deny" | "session");
+                let (approval_id, allow, allow_session, payload_blake3, note) =
+                    if is_shorthand
+                        && let Some((pending_id, digest)) = pending_from_stream
+                            .map(|p| (p.approval_id, Some(p.payload_blake3)))
+                            .or(pending_from_modal)
+                    {
+                        let (allow_flag, session_flag) = if !is_approve || first_tok == "deny" {
+                            (false, false)
+                        } else if first_tok == "session" {
+                            (true, true)
+                        } else {
+                            (true, false)
+                        };
+                        (pending_id, allow_flag, Some(session_flag), digest, None)
+                    } else {
+                        let (id, note) = match rest.split_once(char::is_whitespace) {
+                            Some((id, n)) => {
+                                let trimmed_note = n.trim();
+                                (
+                                    id,
+                                    (!trimmed_note.is_empty()).then(|| trimmed_note.to_owned()),
+                                )
+                            }
+                            None => (rest, None),
+                        };
+                        if id.trim().is_empty() {
+                            return Err(format!(
+                                "usage: {cmd} [allow|deny|session | <approval_id> [note...]]"
+                            ));
+                        }
+                        (id.to_owned(), is_approve, None, None, note)
+                    };
                 let rec = self.decide_approval(&ApprovalDecideReq {
-                    approval_id: approval_id.to_owned(),
+                    approval_id,
                     allow,
                     actor: "tui-operator".to_owned(),
                     note,
-                    payload_blake3: None,
-                    allow_session: None,
+                    payload_blake3: payload_blake3
+                        .as_deref()
+                        .and_then(crate::chat_stream::parse_payload_blake3_hex),
+                    allow_session,
                 })?;
                 let _ = Self::new(self.state_dir.clone()).sync_into(app);
                 let summary = app.scrub_text(&format!(

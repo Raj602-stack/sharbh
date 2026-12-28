@@ -579,6 +579,8 @@ pub struct ApprovalModal {
     pub minimized: bool,
     pub esc_hint_visible: bool,
     pub dwell_hint_visible: bool,
+    pub approval_id_override: Option<String>,
+    pub payload_blake3: Option<String>,
     opened_at: std::time::Instant,
 }
 
@@ -595,6 +597,8 @@ impl ApprovalModal {
             minimized: false,
             esc_hint_visible: false,
             dwell_hint_visible: false,
+            approval_id_override: None,
+            payload_blake3: None,
             opened_at: std::time::Instant::now(),
         }
     }
@@ -1022,6 +1026,10 @@ pub struct TuiApp {
     pub sessions: Vec<String>,
     pub active_chat_session_id: Option<String>,
     pub chat_lines: Vec<String>,
+    pub chat_turn: srx_kit::ChatTurnViewState,
+    pub chat_backends: Option<srx_proto::ChatBackendListResp>,
+    pub last_ctrl_c_at: Option<std::time::Instant>,
+    pub last_committed_turn_id: Option<String>,
     pub dag_lines: Vec<String>,
     pub swarm_events: Vec<srx_proto::SwarmPushEvent>,
     pub worker_diag: WorkerDiagState,
@@ -1311,6 +1319,10 @@ impl TuiApp {
             sessions: vec!["session-main (PairXp)".to_owned()],
             active_chat_session_id: None,
             chat_lines: vec!["Sharbh ready. Press Tab to switch panes.".to_owned()],
+            chat_turn: srx_kit::ChatTurnViewState::default(),
+            chat_backends: None,
+            last_ctrl_c_at: None,
+            last_committed_turn_id: None,
             dag_lines: vec!["[done] 0A  [done] 0B  [active] 0C".to_owned()],
             swarm_events: Vec::new(),
             worker_diag: WorkerDiagState::default(),
@@ -1886,7 +1898,19 @@ impl TuiApp {
                 SlashCommandResult::None
             }
             (LeaderGroup::Root, 'a') => {
-                self.leader_hud.group = LeaderGroup::Agent;
+                if let Some(modal) = self.approval_modal.as_mut() {
+                    let minimized = modal.toggle_minimize();
+                    self.cancel_leader();
+                    if minimized {
+                        self.push_chat_line(
+                            "[approval] Minimized to header beacon (Alt+A / Ctrl+K a to reopen).",
+                        );
+                    } else {
+                        self.push_chat_line("[approval] Restored approval drawer.");
+                    }
+                } else {
+                    self.leader_hud.group = LeaderGroup::Agent;
+                }
                 SlashCommandResult::None
             }
             (LeaderGroup::Root, 'p') => {
@@ -1930,6 +1954,113 @@ impl TuiApp {
             _ => {
                 self.cancel_leader();
                 SlashCommandResult::None
+            }
+        }
+    }
+
+    /// Returns `true` when a live chat turn is queued, streaming, executing a tool, or awaiting approval.
+    #[must_use]
+    pub fn has_active_chat_turn(&self) -> bool {
+        matches!(
+            self.chat_turn.phase,
+            srx_kit::ChatTurnPhase::Queued
+                | srx_kit::ChatTurnPhase::Running
+                | srx_kit::ChatTurnPhase::AwaitingApproval
+                | srx_kit::ChatTurnPhase::ToolExecuting
+        )
+    }
+
+    /// Applies one background [`crate::chat_stream::ChatStreamUpdate`] to the TUI state model.
+    pub fn apply_chat_stream_update(&mut self, update: crate::chat_stream::ChatStreamUpdate) {
+        match update {
+            crate::chat_stream::ChatStreamUpdate::State(next) => {
+                let next = *next;
+                let prev_phase = self.chat_turn.phase;
+                if let Some(sid) = next.session_id.clone() {
+                    self.active_chat_session_id = Some(sid);
+                }
+                if let Some(pending) = next.pending_approval.clone() {
+                    let same_open = self
+                        .approval_modal
+                        .as_ref()
+                        .and_then(|m| m.approval_id_override.as_deref())
+                        == Some(pending.approval_id.as_str());
+                    if !same_open {
+                        let card = ApprovalCard {
+                            request_id: [0u8; 16],
+                            session_id: srx_proto::SessionId([0u8; 16]),
+                            worktree_label: "worktree".to_owned(),
+                            agent_label: "srx-agent".to_owned(),
+                            action_digest: ContentDigest([0u8; 32]),
+                            challenge_nonce: [0u8; 32],
+                            card_display_digest: srx_proto::Sha256Digest([0u8; 32]),
+                            determining_policy_ids: vec!["chat-stream-tier3".to_owned()],
+                            scope_summary: pending.summary.clone(),
+                            command_preview: pending.tool_name.clone(),
+                            diff_hunks: Vec::new(),
+                            impacted_file_count: 1,
+                            impacted_symbol_count: 0,
+                            top_impacted_paths: Vec::new(),
+                            action_risk: 3,
+                            reversible: false,
+                            tainted: false,
+                            session_scope_eligible: true,
+                            prompt_options: vec![
+                                "Allow once".to_owned(),
+                                "Allow session".to_owned(),
+                                "Deny".to_owned(),
+                            ],
+                            arming_deadzone_ms: 500,
+                            expires_ns: i64::MAX,
+                        };
+                        let mut modal = ApprovalModal::new(card);
+                        modal.approval_id_override = Some(pending.approval_id);
+                        modal.payload_blake3 = Some(pending.payload_blake3);
+                        self.approval_modal = Some(modal);
+                    }
+                } else if let Some(prev_pending) = self.chat_turn.pending_approval.as_ref() {
+                    let matches_modal = self
+                        .approval_modal
+                        .as_ref()
+                        .and_then(|m| m.approval_id_override.as_deref())
+                        == Some(prev_pending.approval_id.as_str());
+                    if matches_modal {
+                        self.approval_modal = None;
+                    }
+                }
+                if next.phase == srx_kit::ChatTurnPhase::Completed
+                    && !next.assistant_text.is_empty()
+                    && self.last_committed_turn_id.as_deref() != next.active_turn_id.as_deref()
+                {
+                    let scrubbed = self.scrub_text(&next.assistant_text);
+                    self.push_chat_line(&scrubbed);
+                    self.last_committed_turn_id = next.active_turn_id.clone();
+                } else if next.phase == srx_kit::ChatTurnPhase::Failed
+                    && prev_phase != srx_kit::ChatTurnPhase::Failed
+                    && let Some((code, detail)) = &next.last_error
+                {
+                    let hint = srx_kit::chat_error_recovery_hint(*code);
+                    self.push_chat_line(&format!(
+                        "[chat error] {code:?}: {} — {hint}",
+                        self.scrub_text(detail)
+                    ));
+                }
+                self.chat_turn = next;
+            }
+            crate::chat_stream::ChatStreamUpdate::Backends(resp) => {
+                self.chat_backends = Some(resp);
+            }
+            crate::chat_stream::ChatStreamUpdate::UndoResult(resp) => {
+                let msg = crate::chat_stream::format_revert_summary(&resp);
+                self.push_chat_line(&msg);
+            }
+            crate::chat_stream::ChatStreamUpdate::Notice(msg) => {
+                let scrubbed = self.scrub_text(&msg);
+                self.push_chat_line(&scrubbed);
+            }
+            crate::chat_stream::ChatStreamUpdate::Error(err) => {
+                let scrubbed = self.scrub_text(&err);
+                self.push_chat_line(&scrubbed);
             }
         }
     }

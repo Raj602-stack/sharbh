@@ -5,6 +5,7 @@
 
 pub mod antigravity;
 pub mod app;
+pub mod chat_stream;
 pub mod daemon;
 pub mod editor;
 pub mod opencode;
@@ -34,6 +35,10 @@ pub use app::{
     SubmitAction, TuiApp, TuiDiffReview, TuiDiffSection, TuiError, TuiOverlay, TuiPane, UndoToast,
     WorkerDiagState, composer_newline_hint, density_clamp_notice, effective_density_for_tui_layout,
     sanitize_terminal_text, verify_nerd_font_glyph_palette,
+};
+pub use chat_stream::{
+    ChatStreamCommand, ChatStreamUpdate, ChatStreamWorker, apply_event_frame,
+    build_onboarding_lines, format_revert_summary,
 };
 pub use daemon::DaemonBridge;
 pub use editor::{

@@ -25,8 +25,8 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// Maximum UTF-8 bytes accepted in the interactive composer buffer (`4 KiB`).
-pub const MAX_COMPOSER_BUF_BYTES: usize = 4_096;
+/// Maximum UTF-8 bytes accepted in the interactive composer buffer (`48 KiB`).
+pub const MAX_COMPOSER_BUF_BYTES: usize = 48 * 1024;
 const MAX_REPORT_TITLE_BYTES: usize = 256;
 const MAX_REPORT_BODY_BYTES: usize = 8_192;
 const MAX_SEARCH_DISPLAY_HITS: usize = 15;
@@ -152,11 +152,16 @@ fn handle_approval_modal_key(app: &mut TuiApp, key: KeyEvent, bridge: Option<&Da
                 return;
             };
             let scope = modal.card.scope_summary.clone();
-            let approval_id = format_request_id(modal.card.request_id);
+            let approval_id = modal
+                .approval_id_override
+                .clone()
+                .unwrap_or_else(|| format_request_id(modal.card.request_id));
             let allow = matches!(
                 decision,
                 ApprovalDecisionOption::AllowOnce | ApprovalDecisionOption::AllowScopedSession
             );
+            let allow_session = matches!(decision, ApprovalDecisionOption::AllowScopedSession);
+            let payload_blake3 = modal.payload_blake3.clone();
             app.approval_modal = None;
             if let Some(b) = bridge {
                 let req = srx_proto::ApprovalDecideReq {
@@ -164,8 +169,10 @@ fn handle_approval_modal_key(app: &mut TuiApp, key: KeyEvent, bridge: Option<&Da
                     allow,
                     actor: "srx-tui".to_owned(),
                     note: None,
-                    payload_blake3: None,
-                    allow_session: None,
+                    payload_blake3: payload_blake3
+                        .as_deref()
+                        .and_then(crate::chat_stream::parse_payload_blake3_hex),
+                    allow_session: Some(allow_session),
                 };
                 match b.decide_approval(&req) {
                     Ok(_) => app.push_chat_line(&format!(
@@ -917,6 +924,36 @@ pub fn handle_key_event(
     }
 
     match (key.code, key.modifiers) {
+        (KeyCode::Char('c'), mods) if mods.contains(KeyModifiers::CONTROL) => {
+            if app.has_active_chat_turn() {
+                app.last_ctrl_c_at = None;
+                let turn_id = app.chat_turn.active_turn_id.clone();
+                let session_id = app
+                    .chat_turn
+                    .session_id
+                    .clone()
+                    .or_else(|| app.active_chat_session_id.clone());
+                #[cfg(unix)]
+                if let (Some(b), Some(sid)) = (bridge, session_id.as_deref()) {
+                    let _ = b.interrupt_chat_turn(sid, turn_id.as_deref());
+                }
+                #[cfg(not(unix))]
+                let _ = (bridge, session_id, turn_id);
+                app.chat_turn.pending_approval = None;
+                app.chat_turn.phase = srx_kit::ChatTurnPhase::Cancelled;
+                app.push_chat_line("[turn] Cancel requested (Ctrl+C).");
+                return TuiLoopAction::Continue;
+            }
+            if app
+                .last_ctrl_c_at
+                .is_some_and(|t| t.elapsed() <= Duration::from_millis(1_500))
+            {
+                return TuiLoopAction::Quit;
+            }
+            app.last_ctrl_c_at = Some(Instant::now());
+            app.push_chat_line("Press Ctrl+C again to quit.");
+            return TuiLoopAction::Continue;
+        }
         (KeyCode::Char('q'), mods) if mods.contains(KeyModifiers::CONTROL) => {
             return TuiLoopAction::Quit;
         }
@@ -992,6 +1029,18 @@ pub fn handle_key_event(
         }
         (KeyCode::Esc, _) => {
             if let Some(SubmitAction::CancelTurn) = app.composer.tap_escape() {
+                #[cfg(unix)]
+                if app.has_active_chat_turn()
+                    && let (Some(b), Some(sid)) = (
+                        bridge,
+                        app.chat_turn
+                            .session_id
+                            .as_deref()
+                            .or(app.active_chat_session_id.as_deref()),
+                    )
+                {
+                    let _ = b.interrupt_chat_turn(sid, app.chat_turn.active_turn_id.as_deref());
+                }
                 app.push_chat_line("[turn] Cancel requested.");
             }
         }
@@ -1326,7 +1375,12 @@ pub fn dispatch_submitted_line(
         app.push_chat_line(&format!("> {trimmed}"));
         if let Some(b) = bridge {
             match b.send_chat_prompt(trimmed, srx_proto::InboxDeliveryMode::Steer, false) {
-                Ok(resp) => app.push_chat_line(&resp.assistant_text),
+                Ok(resp) => {
+                    app.active_chat_session_id = Some(resp.session_id);
+                    if !resp.assistant_text.is_empty() {
+                        app.push_chat_line(&resp.assistant_text);
+                    }
+                }
                 Err(err) => app.push_chat_line(&format!("[chat error] {err}")),
             }
         }
@@ -1666,7 +1720,7 @@ pub fn dispatch_submitted_line(
         }
         "/keybinds" => {
             app.push_chat_line(
-                "[keybinds] Ctrl+K leader | Ctrl+P palette | Tab pane | Alt+A approval",
+                "[keybinds] Ctrl+K leader | Ctrl+P palette | Tab pane | Alt+A / Ctrl+K a / /approve approval | Ctrl+C cancel/quit",
             );
             for (cmd_name, desc) in crate::opencode::TUI_SLASH_HELP_ROWS {
                 app.push_chat_line(&format!("  {cmd_name} — {desc}"));
@@ -1743,13 +1797,7 @@ pub fn dispatch_submitted_line(
                         return TuiLoopAction::Continue;
                     };
                     match b.revert_chat(&first.session_id, phase) {
-                        Ok(r) => app.push_chat_line(&format!(
-                            "[{}] {} ({}) turns={}",
-                            cmd.trim_start_matches('/'),
-                            r.status,
-                            first.session_id,
-                            r.affected_turns
-                        )),
+                        Ok(r) => app.push_chat_line(&crate::chat_stream::format_revert_summary(&r)),
                         Err(e) => {
                             app.push_chat_line(&format!("[{}] {e}", cmd.trim_start_matches('/')))
                         }
@@ -2455,10 +2503,7 @@ pub fn dispatch_submitted_line(
                         return TuiLoopAction::Continue;
                     };
                     match b.revert_chat(&first.session_id, phase) {
-                        Ok(r) => app.push_chat_line(&format!(
-                            "[{}] {} ({}) turns={}",
-                            r.phase, r.status, first.session_id, r.affected_turns
-                        )),
+                        Ok(r) => app.push_chat_line(&crate::chat_stream::format_revert_summary(&r)),
                         Err(e) => {
                             app.push_chat_line(&format!("[{}] {e}", cmd.trim_start_matches('/')))
                         }
@@ -5342,10 +5387,31 @@ pub fn run_interactive(opts: &TuiRunOptions) -> io::Result<()> {
     if let Some(b) = bridge.as_mut() {
         let _ = b.sync_into(&mut app);
     }
+    let chat_worker = opts.state_dir.clone().map(|dir| {
+        let wt_str = workspace_root
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned());
+        let worker = crate::chat_stream::ChatStreamWorker::spawn(
+            dir,
+            app.active_chat_session_id.clone(),
+            wt_str.clone(),
+        );
+        let _ = worker.send(crate::chat_stream::ChatStreamCommand::RefreshBackends {
+            worktree_root: wt_str,
+            force_refresh: false,
+        });
+        worker
+    });
     let mut last_sync = Instant::now();
     let mut dirty = true;
 
     loop {
+        if let Some(worker) = chat_worker.as_ref() {
+            for upd in worker.drain_updates() {
+                app.apply_chat_stream_update(upd);
+                dirty = true;
+            }
+        }
         if let Some(b) = bridge.as_mut()
             && last_sync.elapsed() >= Duration::from_secs(2)
         {
@@ -5369,7 +5435,9 @@ pub fn run_interactive(opts: &TuiRunOptions) -> io::Result<()> {
             terminal.draw(|f| render_app(f, &app))?;
             dirty = false;
         }
-        let wait_event = if bridge.is_some() {
+        let wait_event = if chat_worker.is_some() {
+            event::poll(Duration::from_millis(50))?
+        } else if bridge.is_some() {
             let remaining = Duration::from_secs(2).saturating_sub(last_sync.elapsed());
             event::poll(remaining)?
         } else {

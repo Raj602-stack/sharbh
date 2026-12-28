@@ -811,11 +811,67 @@ fn render_chat(frame: &mut Frame<'_>, area: Rect, app: &TuiApp, padding: Padding
             .saturating_sub(padding.top.saturating_add(padding.bottom)),
     )
     .max(1);
-    let lines: Vec<Line<'_>> = app
-        .chat_lines
-        .iter()
-        .map(|s| Line::from(srx_kit::text::expand_tabs(&app.scrub_text(s), 4)))
-        .collect();
+    let mut lines: Vec<Line<'_>> = if app.chat_lines.is_empty()
+        && app.chat_turn.phase == srx_kit::ChatTurnPhase::Idle
+        && app
+            .chat_backends
+            .as_ref()
+            .is_none_or(|b| !b.candidates.iter().any(|c| c.available))
+    {
+        crate::chat_stream::build_onboarding_lines(
+            app.chat_backends.as_ref(),
+            app.airgap_view.egress_tier,
+        )
+        .into_iter()
+        .map(|s| Line::from(app.scrub_text(&s)))
+        .collect()
+    } else {
+        app.chat_lines
+            .iter()
+            .map(|s| Line::from(srx_kit::text::expand_tabs(&app.scrub_text(s), 4)))
+            .collect()
+    };
+    if matches!(
+        app.chat_turn.phase,
+        srx_kit::ChatTurnPhase::Queued
+            | srx_kit::ChatTurnPhase::Running
+            | srx_kit::ChatTurnPhase::ToolExecuting
+            | srx_kit::ChatTurnPhase::AwaitingApproval
+    ) {
+        if !app.chat_turn.assistant_text.is_empty() {
+            lines.push(Line::from(format!(
+                "[streaming] {}",
+                app.scrub_text(&app.chat_turn.assistant_text)
+            )));
+        }
+        for tc in &app.chat_turn.tool_calls {
+            let st = if !tc.done {
+                "running"
+            } else if tc.ok == Some(true) {
+                "ok"
+            } else {
+                "err"
+            };
+            lines.push(Line::from(format!(
+                "[tool:{}] {st} {}",
+                app.scrub_text(&tc.tool_name),
+                app.scrub_text(&tc.args_summary)
+            )));
+        }
+        if let Some(pending) = &app.chat_turn.pending_approval {
+            lines.push(Line::from(format!(
+                "[approval needed] {} — Alt+A / Ctrl+K a / /approve allow|deny|session",
+                app.scrub_text(&pending.summary)
+            )));
+        }
+    }
+    if let Some((code, detail)) = &app.chat_turn.last_error {
+        let hint = srx_kit::chat_error_recovery_hint(*code);
+        lines.push(Line::from(format!(
+            "[error:{code:?}] {} — {hint}",
+            app.scrub_text(detail)
+        )));
+    }
     let wrapped_rows: usize = lines
         .iter()
         .map(|l| {
