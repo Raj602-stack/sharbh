@@ -652,7 +652,7 @@ impl ChatSpineState {
         }
         let sid = parse_uuid16(&req.session_id, "session_id")?;
         let now_ns = SystemClock.now_ns();
-        let (sess_repo_id, existing_nodes, active_opt) = {
+        let (sess_repo_id, existing_nodes, active_opt, max_turn_opt) = {
             let db = runtime
                 .kernel_db
                 .lock()
@@ -669,17 +669,22 @@ impl ChatSpineState {
             let active = db
                 .get_active_chat_turn(sid)
                 .map_err(|e| DaemonError::Store(e.to_string()))?;
-            (sess.repo_id, nodes, active)
+            let max_turn = db
+                .max_chat_turn_index(sid)
+                .map_err(|e| DaemonError::Store(e.to_string()))?;
+            (sess.repo_id, nodes, active, max_turn)
         };
         if active_opt.is_some() {
             return Err(DaemonError::BadRequest(
                 "turn_already_active: wait for or interrupt active turn".to_owned(),
             ));
         }
-        let next_turn = existing_nodes
+        let next_from_nodes = existing_nodes
             .last()
             .map(|n| n.turn_index.saturating_add(1))
             .unwrap_or(1);
+        let next_from_turns = max_turn_opt.map(|t| t.saturating_add(1)).unwrap_or(1);
+        let next_turn = next_from_nodes.max(next_from_turns);
         let turn_bytes = *uuid::Uuid::now_v7().as_bytes();
         let turn_id = uuid::Uuid::from_bytes(turn_bytes).to_string();
         let model_id = req.model_id.clone().unwrap_or_else(|| "default".to_owned());

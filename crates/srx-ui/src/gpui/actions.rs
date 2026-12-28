@@ -2570,7 +2570,7 @@ impl SharbhDesktopView {
             srx_kit::ZedThemeMode::System => srx_kit::CANONICAL_SURFACE_DEFAULTS.theme_mode,
         };
         // Resolve `System` without overriding an explicit light/dark preference on headless hosts.
-        let current_is_light = self.shell.active_palette().is_light();
+        let current_is_light = !self.shell.active_palette().is_dark();
         let target =
             if srx_kit::resolve_sharbh_theme_slug(polarity, current_is_light) == "sharbh-light" {
                 ThemeId::SharbhLight

@@ -216,6 +216,22 @@ impl KernelStore {
         fetch_chat_turn(&conn, turn_id)
     }
 
+    /// Returns the highest `turn_index` recorded in `chat_turns` for `session_id`, if any.
+    pub fn max_chat_turn_index(&self, session_id: [u8; 16]) -> Result<Option<u32>, KernelError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| KernelError::Storage("kernel db mutex poisoned".to_owned()))?;
+        let val: Option<i64> = conn
+            .query_row(
+                "SELECT MAX(turn_index) FROM chat_turns WHERE session_id = ?1",
+                params![session_id.as_slice()],
+                |row| row.get(0),
+            )
+            .map_err(|e| KernelError::Storage(format!("max_chat_turn_index failed: {e}")))?;
+        Ok(val.and_then(|v| u32::try_from(v).ok()))
+    }
+
     /// Loads the active (`Queued`, `Running`, `AwaitingApproval`, or `ToolExecuting`) turn for `session_id`.
     pub fn get_active_chat_turn(
         &self,
