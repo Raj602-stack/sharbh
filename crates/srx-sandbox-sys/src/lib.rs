@@ -4,6 +4,8 @@
 //! Audited OS confinement, capability probe, and `pre_exec` leaf crate for `srx-sandbox`.
 
 mod env;
+#[cfg(feature = "keychain")]
+pub mod keychain;
 mod memory;
 #[cfg(feature = "pqc-compsig")]
 pub mod pqc;
