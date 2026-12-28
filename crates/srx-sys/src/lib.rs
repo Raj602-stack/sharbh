@@ -4,6 +4,7 @@
 //! Root-confined OS primitives for `srxd`, `srx-kernel`, and CLI offline operations.
 
 mod coalesce;
+pub mod daemon_boot;
 #[cfg(feature = "depot")]
 pub mod depot;
 #[cfg(feature = "desktop")]
@@ -53,6 +54,11 @@ pub(crate) fn is_windows_reserved_name(segment: &str) -> bool {
 }
 
 pub use coalesce::{DEFAULT_COALESCE_WINDOW_NS, DefaultEventCoalescer, MAX_COALESCE_PENDING_PATHS};
+pub use daemon_boot::{
+    DaemonBootOptions, DaemonBootOutcome, MAX_DAEMON_LOG_BYTES, MAX_DAEMON_LOG_ROTATIONS,
+    RotatingPrivateLog, ensure_daemon_ready, reap_stale_socket_if_refused,
+    windows_named_pipe_path_stub,
+};
 #[cfg(feature = "depot")]
 pub use depot::{
     DEPOT_COMMITMENT_CONTEXT, DEPOT_COMPSIG_BYTES, DEPOT_MANIFEST_FILE, DEPOT_MAX_ENTRIES,
