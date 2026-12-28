@@ -34,7 +34,8 @@ Three locked decisions govern this revision (`Path A`, `2026-12-27`):
 
 **Provenance and Baseline Note:**
 This revision applies the Stage 8 Lean Cut from the 5-stage review of commit `75e842b8e` (2026-12-26).
-It intentionally supersedes the `38`-crate `v0.1.0` schedule in [roadmap.md](./roadmap.md) and [AGENTS.md](../AGENTS.md) §6, plus the `srxd` crate edges in [specs/README.md](../specs/README.md).
+[roadmap.md](./roadmap.md) now uses this `21`-crate `v0.1.0` cut and the `21 + 8 + 5 + 10 = 44` layer partition.
+[AGENTS.md](../AGENTS.md) §6 already reserves `0.1.0` for the lean `21`-crate `L0+L1` core.
 `L0` to `L4` replaces the deprecated alias `Ring 0–4` to avoid collision with `ADR-0030` `srx_llm::pool::TrustRing`.
 On `origin/main`, `ADR-0031` (`federation`), `ADR-0032` (`codemode`), `ADR-0033` (`mandrh`), and `FF-227` to `FF-236` exist.
 This design is accepted in [adr/0034-rings.md](../adr/0034-rings.md) (`FF-237+`), and defers `0035-provenance.md` and `0036-durable.md` to `L2+` RFCs.
@@ -46,7 +47,7 @@ This design is accepted in [adr/0034-rings.md](../adr/0034-rings.md) (`FF-237+`)
 At commit `origin/main 2de6ad0cf` (`2026-12-26`), repository inspection shows four defects:
 
 1. **Scope sprawl with zero runtime proof:** The repo holds `44` workspace members, `17` excluded `crates/srx-*` crates, `897` dossiers, and `74` SQLite tables (`PRAGMA user_version = 10`).
-   [roadmap.md](./roadmap.md) assigns `38` of `44` crates (`86%`) to `v0.1.0`, while `VERSION` stays `0.0.1` with zero `ADEMark` receipts.
+   At that commit, [roadmap.md](./roadmap.md) assigned `38` of `44` crates (`86%`) to `v0.1.0`, while `VERSION` stayed `0.0.1` with zero `ADEMark` receipts.
 2. **Monolithic files and runtime stubs:** `crates/srx-ui/src/gpui_app.rs` holds `13,495` LOC and `crates/srxd/src/lib.rs` holds `9,901` LOC.
    `crates/srx-agent/src/types.rs` buffers `Vec<StreamChunk>` until EOF, and `goal.rs:173` halts on literal `"GOAL_COMPLETE"`.
    `srx-verify` spawns only `cvc5` while other lanes parse static JSON files, and `srx-dream` runs `--self-test` only.
@@ -129,7 +130,7 @@ Staff engineers switch ADEs when one tool delivers zero secret exposure, sandbox
 | Parallel repair & RLVR (`CUJ 2`) | `L2` / `v0.2.0` | `design/dream.md` (planned) | `srx-dream`, `pass@k`, `ATIF+`, `srx-oracle` Tier-2, mutation, `Harbor`, `Tinker` |
 | Shared rooms (`CUJ 3`) | `L2` / `v0.3.0` | `design/room.md` (planned) | `srx-room` QUIC, sticky taint, Time-Boxed Leases, `OQ-2`, `srx-collab.db` split |
 | Zero-Rust extensions (`CUJ 4`, `G6`) | `L4` / `v0.4.0` | [design/plugins.md](./plugins.md) | YAML checks, stdio scripts, `srx-wasm/src/ptc/` (PTC), `WASI 0.3` UI Cards |
-| Multi-surface workbench | `L2`–`L3` | [design/workbench.md](./workbench.md) | `GPUI` desktop app, `srx-editor`, `srx-web`, `srx-mobile`, `srx-relay` |
+| Multi-surface workbench | `L2`–`L3` | [design/workbench.md](./workbench.md) | `GPUI` desktop app (`srx-ui`), `srx-web`, `srx-mobile`, `srx-relay` |
 
 ---
 

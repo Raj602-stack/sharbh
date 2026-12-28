@@ -5,7 +5,7 @@ id = "01a2982b-4e20-719a-b599-9e62efa3b953"
 key = "t-crate-srx-bots"
 kind = "task"
 title = "Implement srx-bots runtime, SOUL/MEMORY upkeep, HMAC webhooks, and bridges"
-status = "done"
+status = "backlog"
 priority = "p1"
 epic = "e-v02-bots-dream"
 depends_on = ["t-v02-schema-v2-loop"]
@@ -15,7 +15,7 @@ labels = ["v0.2.0", "bots", "relay"]
 checkpoint = "2C"
 crates = ["srx-bots", "srx-relay", "srx-store", "srx-policy", "srx"]
 freeze = ["FF-034", "FF-099", "FF-100", "FF-101", "FF-102", "FF-103", "FF-104"]
-milestone = "v0.2.0"
+milestone = "v0.4.0"
 spec = "specs/agent.md"
 ```
 

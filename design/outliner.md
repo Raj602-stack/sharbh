@@ -13,7 +13,7 @@
 
 This document specifies clean-room `Apache-2.0` Rust parity with Logseq core workflows for Sharbh `v0.1.0` (`FF-229`–`FF-232`, verification gates `VER-SURF-85`–`92`). Logseq uses `AGPL-3.0`, so Sharbh excludes all Logseq source code, prompts, and schemas. Parity covers seven dimensions: `Views`, `Workflows`, `UI`, `UX`, `DX`, `Settings`, and `Website`.
 
-Sharbh delivers this feature across six native surfaces (`Desktop`, `TUI`, `Web`, `Mobile`, `CLI`, and read-only `--kiosk-tv`) plus the static site crate `srx-site`. All runtime changes stay inside the `38` `v0.1.0` runtime crates (`44` total through `v0.4.0`). Repository `VERSION` remains `0.0.1` until release readiness passes.
+Sharbh delivers this feature across six native surfaces (`Desktop`, `TUI`, `Web`, `Mobile`, `CLI`, and read-only `--kiosk-tv`) plus the static site crate `srx-site`. All runtime changes stay inside the `44` runtime crates through `v0.4.0`. Repository `VERSION` remains `0.0.1` until release readiness passes.
 
 This revision keeps `WorkspaceMode::ThreadFirst` as the cold-start default for code repositories. It mounts the Outliner as a peer `MainStage` view activated by explicit vault markers, CLI commands, keybindings, or `UserGlobal` configuration. This choice keeps `ui-state.v1.json`, `workbench-layout.v2.json`, and `design/workbench.md` Wave 3 stable.
 
@@ -349,7 +349,7 @@ CREATE TABLE IF NOT EXISTS graph_props (
 
 ## Detailed Implementation Plan
 
-Delivery runs across four waves inside the `38` `v0.1.0` runtime crates (`44` total) plus `srx-site`. Each numbered item specifies exact files and actions.
+Delivery runs across four waves inside the `44` runtime crates plus `srx-site`. Each numbered item specifies exact files and actions.
 
 ### Target Files to Create / Modify
 

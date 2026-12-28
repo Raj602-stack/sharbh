@@ -19,10 +19,10 @@ flowchart LR
     C["OpenCode v2.6.4 (MIT)"] --> F
     Z["Zed (Clean-Room Apache-2.0 Spec)"] --> F
     T["T3 Code v0.1.17 (Clean-Room Apache-2.0 Spec)"] --> F
-    F --> W1["v0.1.0: 38 crates (0A-0J)"]
-    F --> W2["v0.2.0: 3 crates"]
-    F --> W3["v0.3.0: 0 crates"]
-    F --> W4["v0.4.0: 3 crates"]
+    F --> W1["v0.1.0: 21 crates (L0+L1)"]
+    F --> W2["v0.2.0: 8 crates"]
+    F --> W3["v0.3.0: 5 crates"]
+    F --> W4["v0.4.0: 10 crates"]
     F --> X["Section 12: Cut Anti-Features"]
 ```
 
@@ -475,7 +475,7 @@ Rows `FF-204`–`FF-207` cover Zed and Zed Delta parity. All rows below land cle
 | `srx-sys` | Core OS primitives (zero GUI/HTTP); optional `--features desktop` (`tray`, `notifications`, `power`, `clipboard`) | `v0.1.0` (`0A` / `0D`) |
 | `srx-collab` | Optional `--features collab-livekit` (isolated `livekit-webrtc`); optional `srx-mesh` (`--features compute-mesh`); optional `srx-proximity` (`--features proximity-ble`) | `v0.1.0` (`0H`) / `v0.3.0` / `v0.4.0` |
 
-Full `44`-crate partition (`38 + 3 + 0 + 3 = 44`) lives in [design/roadmap.md](../design/roadmap.md). [ADR-0034](../adr/0034-rings.md) narrows the initial `v0.1.0` GA cut to the `21`-crate `L0+L1` `CUJ 1` core while it preserves `44`-crate conservation across `v0.1.0`–`v0.4.0`.
+Full `44`-crate partition (`21 + 8 + 5 + 10 = 44`) lives in [design/roadmap.md](../design/roadmap.md). [ADR-0034](../adr/0034-rings.md) narrows the initial `v0.1.0` GA cut to the `21`-crate `L0+L1` `CUJ 1` core while it preserves `44`-crate conservation across `v0.1.0`–`v0.4.0`.
 
 ---
 

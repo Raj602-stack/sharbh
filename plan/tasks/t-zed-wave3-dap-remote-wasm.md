@@ -5,7 +5,7 @@ id = "01a293f0-0004-7000-8000-000000000004"
 key = "t-zed-wave3-dap-remote-wasm"
 kind = "task"
 title = "Wire DAP debugger UI, REPL, SSH/WSL/DevContainer remote, and WASM extensions"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0h-zed-parity"
 depends_on = ["t-zed-wave1-editor-lsp"]
@@ -15,7 +15,7 @@ labels = ["checkpoint-0h", "zed-parity", "wave-3"]
 checkpoint = "0H"
 crates = ["srx-debug", "srx-remote", "srx-wasm", "srx-wit", "srx-sandbox", "srx-ui"]
 freeze = ["FF-110", "FF-111", "FF-113", "FF-162", "FF-164", "FF-166"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "features/freeze.md"
 ```
 

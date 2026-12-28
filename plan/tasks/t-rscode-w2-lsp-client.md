@@ -5,7 +5,7 @@ id = "01a2a21b-7a3c-76e7-949c-3fa0443bad22"
 key = "t-rscode-w2-lsp-client"
 kind = "task"
 title = "Implement pure-Rust JSON-RPC 2.0 LSP client in srx-index over DefaultLspPool"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0g-rscode-parity"
 depends_on = ["t-rscode-w1-editor-core", "t-crate-srx-verify-index"]
@@ -14,7 +14,7 @@ depends_on = ["t-rscode-w1-editor-core", "t-crate-srx-verify-index"]
 checkpoint = "0G"
 crates = ["srx-index", "srx-editor"]
 freeze = ["FF-147"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "specs/agent.md"
 ```
 

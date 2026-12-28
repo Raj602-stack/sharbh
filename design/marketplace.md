@@ -10,7 +10,7 @@
 <!-- srx:sync:start:design_index_stats -->
 * **Total Tool Dossiers:** 1004 (7 manual source-level audits + 997 track dossiers)
 * **Verdict Breakdown:** `Supersede`: 275 | `Foundation`: 64 | `Interop`: 545 | `Disqualified`: 120
-* **Roadmap Partition:** `38 + 3 + 0 + 3 = 44` crates (`v0.1.0` through `v1.0.0`)
+* **Roadmap Partition:** `21 + 8 + 5 + 10 = 44` crates (`v0.1.0` through `v1.0.0`)
 * **Core Artifacts:** 15 principles | 10 crate specs | 35 ADRs | 20 feature docs (16 subsystem) | 452 papers
 <!-- srx:sync:end:design_index_stats -->
 
@@ -22,7 +22,7 @@ This document defines **Sharbh Marketplace** as **Layer 3** catalog discovery ov
 
 Layer 3 adds static web discovery across the twelve-origin Trinity matrix (`sharbh.dev`, `shulni.dev`, `prangri.dev`, plus `hub.*`, `market.*`, and `app.*`), canonical browse coordinates, and in-memory catalog search over cached `Sharbh Hub` snapshots.
 
-This design keeps `v0.1.0` free of extra runtime work beyond [ADR-0015](../adr/0015-plugin.md). It preserves the frozen `44`-crate partition (`38 + 3 + 0 + 3 = 44`), `AirgapLocal` defaults, and zero Sharbh billing or DRM custody.
+This design keeps `v0.1.0` free of extra runtime work beyond [ADR-0015](../adr/0015-plugin.md). It preserves the frozen `44`-crate partition (`21 + 8 + 5 + 10 = 44`), `AirgapLocal` defaults, and zero Sharbh billing or DRM custody.
 
 ### Phased Rollout Summary
 
@@ -88,7 +88,7 @@ See [plugins.md](./plugins.md) and [platforms.md](./platforms.md) for all remain
 
 | Metric | Milestone | Target | Hard CI Gate |
 | :--- | :---: | :--- | :--- |
-| Runtime crate count | All | `44` (`38 + 3 + 0 + 3`) | Zero new runtime crates in workspace `Cargo.toml`. |
+| Runtime crate count | All | `44` (`21 + 8 + 5 + 10`) | Zero new runtime crates in workspace `Cargo.toml`. |
 | Web origin count | All | `12` Trinity origins (`apex`, `hub`, `market`, `app` × `3` brands) | Static catalog stays outside `sharbh.dev/marketplace/`. |
 | Core crate isolation | All | `0` HTTP, TLS, or YAML edges | `cargo tree` forbids those edges in `srxd`, `srx-kernel`, `srx-store`, `srx-policy`, `srx-mcp`, and `srx-vcs`. |
 | `Zone 0` startup cost | All | `0` tokens on install | Operator-only `manual_only: true` default; `<= 8` inline stubs and `<= 600` tokens total. |
@@ -358,6 +358,6 @@ Master positioning, pricing boundaries, and launch gates live in [gtm.md](./gtm.
 ### Verification Plan
 
 * **Docs and workspace checks:** Run `cargo xtask docs sync`, `cargo xtask docs check`, `cargo xtask track check`, and `cargo xtask validate`.
-* **Crate walls:** Confirm runtime workspace crate count equals `44` (`38 + 3 + 0 + 3`) and zero HTTP, TLS, or YAML edges enter restricted crates.
+* **Crate walls:** Confirm runtime workspace crate count equals `44` (`21 + 8 + 5 + 10`) and zero HTTP, TLS, or YAML edges enter restricted crates.
 * **Static shards (`Tantrh/hub`):** Verify zero `.js` and `.wasm` files, zero `<input type="search">` elements, `<= 100` rows per shard, `<= 120 KiB` gzip per page, and valid `<details id="<slug>">` targets.
 * **Prerequisites before `v0.2.0`:** Confirm unit and integration tests pass for `tar.rs`, `sbom.rs` / `is_allowed_hub_spdx` (`AND = max`, `OR = min`), `HubArtifactClass` skew, and `hub_download.rs` redirect allowlisting.

@@ -5,7 +5,7 @@ id = "01a2a21b-797a-7d03-ad9c-a0ac47537f32"
 key = "t-rscode-w1-editor-core"
 kind = "task"
 title = "Implement srx-editor undo history, find/replace, folding, brackets, wrap, snippets, and 3-way merge"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0g-rscode-parity"
 depends_on = ["t-crate-srx-editor"]
@@ -14,7 +14,7 @@ depends_on = ["t-crate-srx-editor"]
 checkpoint = "0G"
 crates = ["srx-editor"]
 freeze = ["FF-046", "FF-145", "FF-146"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "features/editor.md"
 ```
 

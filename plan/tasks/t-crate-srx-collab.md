@@ -5,7 +5,7 @@ id = "01a299a0-1002-7000-8000-000000000312"
 key = "t-crate-srx-collab"
 kind = "task"
 title = "Implement srx-collab loro CRDT workspaces, SSHSIG COBs, and P2P sync"
-status = "done"
+status = "backlog"
 priority = "p2"
 epic = "e-v03-collab-web"
 depends_on = ["t-v03-schema-v3-sync"]
@@ -15,7 +15,7 @@ labels = ["v0.3.0", "collab", "crdt"]
 checkpoint = "3A"
 crates = ["srx-collab", "srx-relay", "srx-store", "srx-policy"]
 freeze = ["FF-105", "FF-131"]
-milestone = "v0.3.0"
+milestone = "v0.2.0"
 spec = "specs/collab.md"
 ```
 

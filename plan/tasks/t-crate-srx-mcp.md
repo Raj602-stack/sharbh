@@ -5,17 +5,17 @@ id = "01a293eb-ab73-7e41-8397-00734169b853"
 key = "t-crate-srx-mcp"
 kind = "task"
 title = "Implement srx-mcp manager and transactional SKILL.md installer"
-status = "done"
+status = "backlog"
 priority = "p1"
 epic = "e-cp0c-selfhost"
 depends_on = ["t-cp0b-sandbox-pty"]
-labels = ["checkpoint-0c", "mcp"]
+labels = ["v0.2.0", "mcp"]
 
 [ext]
-checkpoint = "0C"
+checkpoint = "L2"
 crates = ["srx-mcp"]
 freeze = ["FF-035", "FF-036"]
-milestone = "v0.0.x"
+milestone = "v0.2.0"
 spec = "specs/agent.md"
 ```
 

@@ -41,14 +41,14 @@ For customer questions about architectural evidence, point directly to the verif
 
 ## 4. Phased Release Roadmap
 
-Track delivery milestones in [design/roadmap.md](../design/roadmap.md) across the `38 + 3 + 0 + 3 = 44` runtime crate schedule:
+Track delivery milestones in [design/roadmap.md](../design/roadmap.md) across the `21 + 8 + 5 + 10 = 44` runtime crate schedule:
 
 | Milestone | Scope | Customer Outcome |
 | :--- | :--- | :--- |
-| `v0.1.0` | `38` runtime crates | Self-hosted CLI, TUI, Desktop UI, IDE, sandbox, index, and verification wedge |
-| `v0.2.0` | `3` runtime crates | Extended desktop integrations, bots, and rich graph views |
-| `v0.3.0` | `0` runtime crates | Origin-isolated `app.sharbh.dev` live browser workspace and TV kiosk surfaces |
-| `v0.4.0` | `3` runtime crates | Computer use, voice accessibility, and advanced automation |
+| `v0.1.0` | `21` runtime crates | Lean `CUJ 1` CLI/TUI ADE with CoW worktrees, secret proxy, and `srx-verify` |
+| `v0.2.0` | `8` runtime crates | Desktop, oracle, index, MCP, collab, debug, and dream |
+| `v0.3.0` | `5` runtime crates | Mobile, relay, web, remote, telemetry, and TV kiosk |
+| `v0.4.0` | `10` runtime crates | Voice, webview, bots, computer use, WASM, cluster, and design |
 
 Static documentation surfaces update automatically from repository truth on every merge to `main`. Signed release installers activate on `/downloads/` only after release manifests pass `SSHSIG` verification.
 

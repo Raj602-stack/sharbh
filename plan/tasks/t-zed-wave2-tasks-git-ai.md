@@ -5,7 +5,7 @@ id = "01a293f0-0003-7000-8000-000000000003"
 key = "t-zed-wave2-tasks-git-ai"
 kind = "task"
 title = "Implement Zed tasks runner, Git hunk UI, edit prediction, Agent Panel, and CLI flags"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0h-zed-parity"
 depends_on = ["t-zed-wave1-editor-lsp"]
@@ -15,7 +15,7 @@ labels = ["checkpoint-0h", "zed-parity", "wave-2"]
 checkpoint = "0H"
 crates = ["srx-kernel", "srx-pty", "srx-vcs", "srx-llm", "srx-agent", "srx-mcp", "srx-ui", "srx"]
 freeze = ["FF-160", "FF-161", "FF-165"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "features/freeze.md"
 ```
 

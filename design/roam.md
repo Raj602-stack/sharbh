@@ -11,7 +11,7 @@
 
 ## Overview
 
-This document specifies clean-room pure-Rust parity with Pi Roam (`https://pi.dev/roam`, `earendil-works/pi` `apps/roam`, `v1.12.0`, `MIT`) inside Sharbh `v0.1.0` Checkpoint `0K` (`FF-241`–`FF-248`). Repository `VERSION` stays at `0.0.1` until readiness gates flip to `0.1.0`. All work stays inside the frozen `38` `v0.1.0` runtime crates (`44` total).
+This document specifies clean-room pure-Rust parity with Pi Roam (`https://pi.dev/roam`, `earendil-works/pi` `apps/roam`, `v1.12.0`, `MIT`) after the lean Sharbh `v0.1.0` cut (`FF-241`–`FF-248`). Repository `VERSION` stays at `0.0.1` until readiness gates flip to `0.1.0`. All work stays inside the frozen `44` runtime crates.
 
 Sharbh delivers Pi Roam parity across seven dimensions: Views, Workflows, UI, UX, DX, Settings, and Website. It runs strictly under `Apache-2.0` (`ADR-0019`) with zero Node.js, zero TypeScript, zero `WebKit`/`WebView2` inside `srx-ui` (`ADR-0001`), zero `sw.js` or Web Storage in `srx-web` (`INV-SURF-06`), and zero hosted Radius lock-in (`AirgapLocal` default plus opt-in self-hosted `srx-relay`).
 

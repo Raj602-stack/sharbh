@@ -14,7 +14,7 @@
 
 ## Overview
 
-This guide specifies T3 Code parity inside Sharbh `v0.1.0` Checkpoint `0J` (`FF-187`–`FF-194`). It also defines the minimal thread-first workbench delta and seven internal tools aligned to [workbench.md](./workbench.md) Wave 3. Repository `VERSION` stays at `0.0.1` until a usable multi-surface build passes the `cargo xtask` readiness gate for `0.1.0-alpha.N` and `0.1.0`. All work stays inside the frozen `38` `v0.1.0` crates (`44` total), with zero `v0.4.0` `srx-computer` dependency.
+This guide specifies T3 Code parity after the lean Sharbh `v0.1.0` `CUJ 1` cut (`FF-187`–`FF-194`). It also defines the minimal thread-first workbench delta and seven internal tools aligned to [workbench.md](./workbench.md) Wave 3. Repository `VERSION` stays at `0.0.1` until a usable CLI/TUI build passes the `cargo xtask` readiness gate for `0.1.0-alpha.N` and `0.1.0`. All work stays inside the frozen `44` runtime crates, with zero `v0.4.0` `srx-computer` dependency.
 
 Sharbh delivers parity with T3 Code (`https://github.com/pingdotgg/t3code` and `https://t3.codes`) across seven dimensions. Those dimensions are Views, Workflows, UI, UX, DX, Settings, and Website documentation. All core runtime code stays pure Rust under `Apache-2.0` (`ADR-0019`) with `#![forbid(unsafe_code)]`.
 

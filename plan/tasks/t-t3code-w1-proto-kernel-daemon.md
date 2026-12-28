@@ -5,7 +5,7 @@ id = "01a2a500-1111-7000-8000-000000000002"
 key = "t-t3code-w1-proto-kernel-daemon"
 kind = "task"
 title = "Add Thread Hub RPCs, fail-closed t3.json importer, and srxd handlers"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0j-t3code-parity"
 labels = ["t3code", "proto", "kernel", "srxd", "v0.1.0"]
@@ -14,7 +14,7 @@ labels = ["t3code", "proto", "kernel", "srxd", "v0.1.0"]
 checkpoint = "0J"
 crates = ["srx-proto", "srx-kernel", "srxd"]
 freeze = ["FF-189", "FF-190", "FF-191", "FF-192", "FF-193", "FF-194"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 ```
 
 # Add Thread Hub RPCs, fail-closed `t3.json` importer, and `srxd` handlers

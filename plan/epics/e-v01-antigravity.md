@@ -4,20 +4,20 @@ schema_version = 1
 id = "01a29f00-1111-7000-8000-000000000001"
 key = "e-v01-antigravity"
 kind = "epic"
-title = "Antigravity ADE, IDE, and CLI Parity for v0.1.0"
-status = "done"
+title = "Antigravity ADE, IDE, and CLI Parity after v0.1.0"
+status = "backlog"
 priority = "p0"
 
 [ext]
 checkpoint = "0F"
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 ```
 
-# Antigravity ADE, IDE, and CLI Parity for `v0.1.0`
+# Antigravity ADE, IDE, and CLI Parity after v0.1.0
 
 ## Scope
 
-Deliver full Google Antigravity ADE, IDE, and CLI parity in pure Rust for Sharbh `v0.1.0` (`31` crates, `14` desktop binaries).
+Keep Google Antigravity ADE, IDE, and CLI parity on the backlog after the lean `v0.1.0` `CUJ 1` cut.
 
 ## Verification Gates
 

@@ -16,7 +16,7 @@
 
 This document specifies Sublime Text parity for Sharbh `v0.1.0`. The repository version stays at `0.0.1` until release readiness passes.
 
-Sharbh ships six native surfaces: Desktop GUI (`srx-ui`), SSH TUI (`srx-tui`), Web (`srx-web`), Mobile (`srx-mobile`), CLI (`srx`), and TV (`srx-kit::tv`, `--kiosk-tv`). It also ships the standalone static Website (`srx-site`). All runtime changes stay inside the `38` `v0.1.0` crates across Checkpoints `0A`–`0J` (`44` runtime crates total through `v0.4.0`: `38 + 3 + 0 + 3`). `srx-site` is an excluded standalone tool crate outside the `44`-crate runtime count.
+Sharbh ships six native surfaces: Desktop GUI (`srx-ui`), SSH TUI (`srx-tui`), Web (`srx-web`), Mobile (`srx-mobile`), CLI (`srx`), and TV (`srx-kit::tv`, `--kiosk-tv`). It also ships the standalone static Website (`srx-site`). Keep Sublime parity on the backlog after the lean `v0.1.0` `21`-crate `L0+L1` cut (`44` runtime crates total through `v0.4.0`: `21 + 8 + 5 + 10`). `srx-site` is an excluded standalone tool crate outside the `44`-crate runtime count.
 
 Rank 1 (hard security and license) boundaries stay active. Core code uses `Apache-2.0` only (`ADR-0019`). Sharbh excludes embedded Python `3.8`, `onig` regex, `unsafe` memory maps, and `.sublime-build` execution. `srx-web` forbids browser storage (`FF-185`). `srx-mobile` keeps the frozen 8-symbol C-ABI in `srx_mobile.h` (`FF-186`).
 
@@ -119,7 +119,7 @@ Rank 1 (hard security and license) boundaries stay active. Core code uses `Apach
 
 ### Frozen `FF-175`–`FF-178` Partition
 
-`FF-175`–`FF-178` stay inside the `38` `v0.1.0` runtime crates (`44` runtime crates total through `v0.4.0`), plus excluded standalone `srx-site`.
+`FF-175`–`FF-178` stay inside the `44` runtime crates through `v0.4.0`, plus excluded standalone `srx-site`.
 
 | Freeze ID | Scope | Primary Crates | Extends Existing Freeze IDs |
 | :--- | :--- | :--- | :--- |
@@ -294,7 +294,7 @@ flowchart LR
 
 ## Detailed Implementation Plan
 
-Implement this plan in four sequential waves. Cover `38` `v0.1.0` runtime crates, `6` later runtime crates, and standalone `srx-site`.
+Implement this plan in four sequential waves. Cover the `21` `v0.1.0` runtime crates, `23` later runtime crates, and standalone `srx-site`.
 
 * **Wave 1:** Headless core (`srx-editor`, `srx-kit`), path policy (`srx-policy`), audit (`srx-kernel`), stateless broker (`srx-proto`, `srxd`), and CLI (`srx`).
 * **Wave 2:** Desktop (`srx-ui`) and SSH TUI (`srx-tui`).

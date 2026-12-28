@@ -5,7 +5,7 @@ id = "01a29f00-2222-7000-8000-000000000002"
 key = "t-v01-opencode-core"
 kind = "task"
 title = "Implement OpenCode core RPCs, LLM catalog, tools, CLI, and TUI parity"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-v01-opencode"
 depends_on = ["t-v01-antigravity-parity"]
@@ -15,7 +15,7 @@ labels = ["opencode", "core", "cli", "tui", "v0.1.0"]
 checkpoint = "0I"
 crates = ["srx-proto", "srx-store", "srxd", "srx-llm", "srx-agent", "srx-mcp", "srx-tui", "srx"]
 freeze = ["FF-179", "FF-180", "FF-181", "FF-182", "FF-183"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 ```
 
 # Implement OpenCode core RPCs, LLM catalog, tools, CLI, and TUI parity

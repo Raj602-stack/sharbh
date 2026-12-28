@@ -5,7 +5,7 @@ id = "01a2982b-4d7d-79ec-a8af-8f7073f3d2a8"
 key = "t-crate-srx-webview"
 kind = "task"
 title = "Implement out-of-process srx-webview browser, PDF view, vault, and @eN refs"
-status = "done"
+status = "backlog"
 priority = "p1"
 epic = "e-v02-browser-design"
 depends_on = ["t-v02-schema-v2-loop"]
@@ -15,7 +15,7 @@ labels = ["v0.2.0", "webview", "sandbox"]
 checkpoint = "2B"
 crates = ["srx-webview", "srx-sandbox", "srx-ui", "srx"]
 freeze = ["FF-008", "FF-095", "FF-096", "FF-097"]
-milestone = "v0.2.0"
+milestone = "v0.4.0"
 spec = "specs/surfaces.md"
 ```
 
@@ -44,8 +44,8 @@ Create the isolated out-of-process `srx-webview` crate and binary for embedded b
 
 ## Verification
 
-* Passed `cargo fmt -p srx-webview -- --check`.
-* Passed `cargo clippy -p srx-webview --all-targets -- -D warnings`.
-* Passed `cargo test -p srx-webview` (`7` integration tests covering profile isolation, `PreviewProxy`, `@eN` `frame_epoch`, visual PDF preview, trusted vault, SSRF denial, and `0600` UDS IPC).
-* Passed `cargo run -p srx-webview -- --self-test`.
-* Passed `srx-ui` wall, `srx-webview` wall, and `cargo xtask gui wall`.
+* Pending `cargo fmt -p srx-webview -- --check`.
+* Pending `cargo clippy -p srx-webview --all-targets -- -D warnings`.
+* Pending `cargo test -p srx-webview` (`7` integration tests covering profile isolation, `PreviewProxy`, `@eN` `frame_epoch`, visual PDF preview, trusted vault, SSRF denial, and `0600` UDS IPC).
+* Pending `cargo run -p srx-webview -- --self-test`.
+* Pending `srx-ui` wall, `srx-webview` wall, and `cargo xtask gui wall`.

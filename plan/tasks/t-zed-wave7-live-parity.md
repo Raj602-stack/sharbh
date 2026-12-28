@@ -5,7 +5,7 @@ id = "01a293f0-0008-7000-8000-000000000008"
 key = "t-zed-wave7-live-parity"
 kind = "task"
 title = "Live Zed Delta RPCs, GPUI, TUI, Web, Mobile, and design/zed.md"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0h-zed-parity"
 depends_on = ["t-zed-wave6-delta"]
@@ -15,7 +15,7 @@ labels = ["checkpoint-0h", "zed-parity", "zed-delta", "wave-7"]
 checkpoint = "0H"
 crates = ["srx-proto", "srxd", "srx-ui", "srx-tui", "srx-web", "srx-mobile", "srx-docgen", "srx-site"]
 freeze = ["FF-204", "FF-205", "FF-206", "FF-207"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "design/zed.md"
 ```
 

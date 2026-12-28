@@ -5,7 +5,7 @@ id = "01a299a0-2006-7000-8000-000000000416"
 key = "t-crate-srx-debug"
 kind = "task"
 title = "Implement srx-debug DAP debugger, disassembly view, and probe store"
-status = "done"
+status = "backlog"
 priority = "p2"
 epic = "e-v04-debug-wasm"
 depends_on = ["t-v04-schema-v4-mdm"]
@@ -15,7 +15,7 @@ labels = ["v0.4.0", "debug", "dap"]
 checkpoint = "4C"
 crates = ["srx-debug", "srx-editor", "srx-ui", "srx-store"]
 freeze = ["FF-056"]
-milestone = "v0.4.0"
+milestone = "v0.2.0"
 spec = "specs/agent.md"
 ```
 

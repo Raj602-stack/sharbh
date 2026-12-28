@@ -5,7 +5,7 @@ id = "01a293f0-0007-7000-8000-000000000007"
 key = "t-zed-wave6-delta"
 kind = "task"
 title = "Implement clean-room Zed Delta provenance, web view, and website hub"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0h-zed-parity"
 depends_on = ["t-zed-wave5-configs"]
@@ -15,7 +15,7 @@ labels = ["checkpoint-0h", "zed-parity", "zed-delta", "wave-6"]
 checkpoint = "0H"
 crates = ["srx-vcs", "srx-ui", "srx", "srx-web", "srx-site"]
 freeze = ["FF-206", "FF-207"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "features/freeze.md"
 ```
 

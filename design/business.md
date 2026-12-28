@@ -10,7 +10,7 @@
 <!-- srx:sync:start:design_index_stats -->
 * **Total Tool Dossiers:** 1004 (7 manual source-level audits + 997 track dossiers)
 * **Verdict Breakdown:** `Supersede`: 275 | `Foundation`: 64 | `Interop`: 545 | `Disqualified`: 120
-* **Roadmap Partition:** `38 + 3 + 0 + 3 = 44` crates (`v0.1.0` through `v1.0.0`)
+* **Roadmap Partition:** `21 + 8 + 5 + 10 = 44` crates (`v0.1.0` through `v1.0.0`)
 * **Core Artifacts:** 15 principles | 10 crate specs | 35 ADRs | 20 feature docs (16 subsystem) | 452 papers
 <!-- srx:sync:end:design_index_stats -->
 
@@ -27,7 +27,7 @@
 > One local-first pure-Rust runtime to run, isolate, and verify code agents across six native surfaces with zero Docker and zero leaked secrets.
 <!-- srx:sync:end:narrative_positioning -->
 
-Sharbh targets a bootstrapped software company in **Regime 1** (`$1M–$20M` annual recurring revenue (`ARR`), `1–20` staff). It accepts zero venture capital growth mandates. Optional **Regime 2** (`$20M–$200M` ARR, `H3–H5`) scale-up economics live separately in [Enterprise Architecture](./enterprise.md) behind an explicit capital review gate. All planned runtime crates listed in [Release Roadmap](./roadmap.md) stay pure `Apache-2.0`, local-first (`AirgapLocal` default), zero-account, and zero-default-telemetry under [P-01](../principles/cleanroom.md), [P-08](../principles/offline.md), and [P-10](../principles/tokens.md). [ADR-0034](../adr/0034-rings.md) enforces a five-layer (`L0`–`L4`) monotonic dependency graph across all `44` crates (`38 + 3 + 0 + 3 = 44`) and scopes the initial `v0.1.0` `CUJ 1` GA cut to the `21`-crate `L0+L1` core with live `ADEMark` receipts.
+Sharbh targets a bootstrapped software company in **Regime 1** (`$1M–$20M` annual recurring revenue (`ARR`), `1–20` staff). It accepts zero venture capital growth mandates. Optional **Regime 2** (`$20M–$200M` ARR, `H3–H5`) scale-up economics live separately in [Enterprise Architecture](./enterprise.md) behind an explicit capital review gate. All planned runtime crates listed in [Release Roadmap](./roadmap.md) stay pure `Apache-2.0`, local-first (`AirgapLocal` default), zero-account, and zero-default-telemetry under [P-01](../principles/cleanroom.md), [P-08](../principles/offline.md), and [P-10](../principles/tokens.md). [ADR-0034](../adr/0034-rings.md) enforces a five-layer (`L0`–`L4`) monotonic dependency graph across all `44` crates (`21 + 8 + 5 + 10 = 44`) and scopes the initial `v0.1.0` `CUJ 1` GA cut to the `21`-crate `L0+L1` core with live `ADEMark` receipts.
 
 Primary commercial revenue comes from a separate, self-hosted offering (`Tantrh/sharbh-enterprise`) sold to regulated enterprises and air-gapped networks. Buyers are Chief Information Security Officers (`CISOs`) and Vice Presidents of Engineering. Zero customer source code, bearer keys, or telemetry leave customer infrastructure.
 
@@ -494,7 +494,7 @@ Local `srxd` threats live in [Concept Brief](./sharbh.md). Gateway threats live 
 
 Execution stays split across dedicated docs and PRs to preserve single-source boundaries:
 
-1. **Cross-Doc Ownership Sync (Landed):** Synced [GTM Strategy](./gtm.md) (`Apache-2.0`, `ADR-0019`, `ADR-0020`), [Dedicated Platforms](./platforms.md) §1, [Concept Brief](./sharbh.md) TCO row, `design/venture.md`, and [Release Roadmap](./roadmap.md) (`38+3+0+3`).
+1. **Cross-Doc Ownership Sync (Landed):** Synced [GTM Strategy](./gtm.md) (`Apache-2.0`, `ADR-0019`, `ADR-0020`), [Dedicated Platforms](./platforms.md) §1, [Concept Brief](./sharbh.md) TCO row, `design/venture.md`, and [Release Roadmap](./roadmap.md) (`21 + 8 + 5 + 10`).
 2. **Standalone `Apache-2.0` Security Fix (`srx-kernel`, `srx-proto-sys`, Landed):** Enforced `P-02` tighten-only `OrgMdm` precedence, POSIX `uid == 0` / mode `0o022` checks, and Windows `SYSTEM`/`Administrators` owner SID plus DACL checks.
 3. **Lightweight `ADR-0014` Seams (Landed):** Shipped `AuditExporter` (7-table hash checks in `srx-store`), `CMD_AUDIT_EXPORT` (`0x0076`), `CMD_DIAG_BUNDLE` (`0x0077`), `DaemonStatus` digests, and `V-INV-21` DSSE export. Added `srx policy keygen`, `srx policy import`, `PricingRateCardV1`, `SpendLeaseV1`, `ServeFinOps`, and `V-INV-21` PR provenance (`srx audit pr-receipt` and `srx verify pr-receipt`). Added `SEAM-04` FinOps ROI receipts (`srx audit roi --cost-center`), `srx audit verify-bundle` (`audit-export/v1` and `audit-roi/v1`), and `srx audit report --via-daemon`. CI gates `9/9` public seams via `cargo xtask enterprise readiness --skip-drill --json`. Verified by `crates/srx/tests/enterprise_cli.rs` (`21/21`), `crates/srxd/tests/enterprise_e2e.rs` (`15/15`), and `crates/srx-llm/tests/pricing_cli.rs` (`2/2`).
 4. **Governance, Brand, ADR, and CI Gate (Landed):** Published [TRADEMARKS.md](../TRADEMARKS.md), linked `business.md` from [Governance](../GOVERNANCE.md), and accepted [ADR-0020](../adr/0020-commercial.md). Added `check_zero_entitlement_boundary` in `cargo xtask validate` and sibling `shulni`/`prangri` `gates check`.

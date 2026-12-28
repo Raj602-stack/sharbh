@@ -5,7 +5,7 @@ id = "01a2a21b-7bb9-775d-8963-41abdedf3192"
 key = "t-rscode-w4-tasks-i18n-trust"
 kind = "task"
 title = "Implement Tasks runner, Output channels, Process Explorer, multi-root workspaces, profiles, trust, and i18n"
-status = "done"
+status = "backlog"
 priority = "p1"
 epic = "e-cp0g-rscode-parity"
 depends_on = ["t-rscode-w3-workbench-kit"]
@@ -14,7 +14,7 @@ depends_on = ["t-rscode-w3-workbench-kit"]
 checkpoint = "0G"
 crates = ["srx-kernel", "srx-kit", "srx-pty"]
 freeze = ["FF-070", "FF-150", "FF-152"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "specs/surfaces.md"
 ```
 

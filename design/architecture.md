@@ -13,7 +13,7 @@
 
 Sharbh is a modular, local-first, pure-Rust Agentic Development Environment (ADE) under the `Apache-2.0` license. It unifies terminal multiplexing, code editing, multi-agent orchestration, verification, version control, collaboration, and voice input in one runtime.
 
-One resident daemon (`srxd`) coordinates crash-isolated OS peers (`srx-pty`, `srx-oracle`) and lazy workers. It serves six client surfaces: `CLI`/`TUI`, desktop `GUI` (macOS, Windows, Linux), `Web`, `Mobile`, `Tablet`, and `TV`. Default startup needs no configuration, Docker, Kubernetes, or SaaS accounts. [ADR-0034](../adr/0034-rings.md) enforces a five-layer (`L0`–`L4`) monotonic dependency graph across all `44` crates (`38 + 3 + 0 + 3 = 44`). It scopes the initial `v0.1.0` `CUJ 1` GA cut to the `21`-crate `L0+L1` core with live `ADEMark` receipts.
+One resident daemon (`srxd`) coordinates crash-isolated OS peers (`srx-pty`, `srx-oracle`) and lazy workers. It serves six client surfaces: `CLI`/`TUI`, desktop `GUI` (macOS, Windows, Linux), `Web`, `Mobile`, `Tablet`, and `TV`. Default startup needs no configuration, Docker, Kubernetes, or SaaS accounts. [ADR-0034](../adr/0034-rings.md) enforces a five-layer (`L0`–`L4`) monotonic dependency graph across all `44` crates (`21 + 8 + 5 + 10 = 44`). It scopes the initial `v0.1.0` `CUJ 1` GA cut to the `21`-crate `L0+L1` core with live `ADEMark` receipts.
 
 ### Terminology and Acronyms
 
@@ -387,10 +387,10 @@ This plan lists every crate, binary, config, and test file for Sharbh under `Apa
 
 Add workspace `members` incrementally per milestone in [roadmap.md](./roadmap.md) so `cargo check` and `cargo test` stay green. `VERSION` remains `0.0.1` until development starts.
 
-1. **`v0.1.0` (`38` crates, Checkpoints `0A`–`0J`):** `0A` ships `srx-proto`, `srx-proto-sys`, `srx-policy`, `srx-sys`, `srx-kernel`, and `srx-store` (`6`). `0B` ships `srx-sandbox-sys`, `srx-sandbox`, `srxd`, `srx-pty-sys`, `srx-pty`, `srx`, and `srx-icons` (`7`). `0C` self-hosting ships `srx-tui`, `srx-llm`, `srx-agent`, `srx-vcs`, `srx-mcp`, and `srx-lint` (`6`). `0D` Desktop Beta ships `srx-editor`, `srx-kit`, `srx-ui`, and `srx-drive` (`4`). `0E` Mobile + Relay ships `srx-relay` and `srx-mobile` (`2`). `0F` Verify, Index, and Browser ships `srx-index`, `srx-index-sys`, `srx-onnx`, `srx-verify`, `srx-oracle`, and `srx-webview` (`6`). `0G` RSCode IDE parity ships `srx-debug`, `srx-wasm`, and `srx-wit` (`3`). `0H` Zed Editor parity ships `srx-collab` and `srx-remote` (`2`). `0I` OpenCode, Desktop, and Mobile parity ships `srx-web` and `srx-voice` (`2`). `0J` adds T3 Code control-plane parity (`0` new crates).
-2. **`v0.2.0` (`3` crates):** `srx-design`, `srx-bots`, `srx-dream`.
-3. **`v0.3.0` (`0` crates):** `TV` and `Web` marketplace parity (`srx-web` promoted in `0I`).
-4. **`v0.4.0` (`3` crates):** `srx-computer`, `srx-cluster`, `srx-telemetry`. Checkpoint: `cargo tree` K8s wall + `cargo xtask package --dry-run`.
+1. **`v0.1.0` (`21` crates, `L0+L1`, `CUJ 1`):** `0A` ships `srx-proto`, `srx-proto-sys`, `srx-policy`, `srx-sys`, `srx-kernel`, and `srx-store` (`6`). `0B` ships `srx-sandbox-sys`, `srx-sandbox`, `srxd`, `srx-pty-sys`, `srx-pty`, `srx`, and `srx-icons` (`7`). `0C` self-hosting ships `srx-tui`, `srx-llm`, `srx-agent`, `srx-vcs`, and `srx-lint` (`5`). `0F` `CUJ 1` GA ships `srx-verify`, `srx-editor`, and `srx-kit` (`3`).
+2. **`v0.2.0` (`8` crates, `L2`):** `srx-oracle`, `srx-dream`, `srx-mcp`, `srx-collab`, `srx-index-sys`, `srx-index`, `srx-ui`, and `srx-debug`.
+3. **`v0.3.0` (`5` crates, `L3`):** `srx-relay`, `srx-web`, `srx-mobile`, `srx-remote`, and `srx-telemetry`.
+4. **`v0.4.0` (`10` crates, `L4`):** `srx-voice`, `srx-webview`, `srx-bots`, `srx-computer`, `srx-onnx`, `srx-wit`, `srx-wasm`, `srx-cluster`, `srx-design`, and `srx-drive`. Checkpoint: `cargo tree` K8s wall + `cargo xtask package --dry-run`.
 
 ### Target Files to Create/Modify
 
@@ -408,7 +408,7 @@ All items in Sections 2–9 are `(Create)` unless marked `(Existing)` or `(Modif
 * `.github/workflows/ci.yml` (Create) — Runs `fmt`, `clippy -D warnings`, `test`, `cargo-deny`, `cargo tree` boundary checks, SBOM, `espeak-ng` symbol scan, and `cargo xtask package --dry-run`.
 * `tests/fixtures/<rule_id>/{positive,clean,meta.toml}` (Create) — `two-halves` liveness and `srx-lint` fixtures.
 * `fuzz/Cargo.toml` and `fuzz/fuzz_targets/{frame_codec,osc_parser,policy_eval,cas_ref}.rs` (Create) — `cargo-fuzz` targets.
-* `design/roadmap.md` (Existing) — Approved `v0.1.0` to `v1.0.0` release roadmap (`38 + 3 + 0 + 3 = 44` crates, 3-OS Desktop + Mobile + Relay + Verify/Index `v0.1.0`).
+* `design/roadmap.md` (Existing) — Approved `v0.1.0` to `v1.0.0` release roadmap (`21 + 8 + 5 + 10 = 44` crates, 3-OS Desktop + Mobile + Relay + Verify/Index `v0.1.0`).
 * `CHANGELOG.md` (Modify) — Record `/egm-review` reconciliation (`VERSION` stays `0.0.1`).
 
 #### 2. Protocol and WIT Contracts ([specs/proto.md](../specs/proto.md))

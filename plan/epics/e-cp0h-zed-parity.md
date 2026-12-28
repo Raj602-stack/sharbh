@@ -4,21 +4,21 @@ schema_version = 1
 id = "01a293f0-0001-7000-8000-000000000001"
 key = "e-cp0h-zed-parity"
 kind = "epic"
-title = "Complete Zed Editor Parity in v0.1.0"
-status = "done"
+title = "Zed Editor Parity after v0.1.0"
+status = "backlog"
 priority = "p0"
 
 [ext]
 checkpoint = "0H"
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 ```
 
-# Complete Zed Editor Parity in v0.1.0
+# Zed Editor Parity after v0.1.0
 
 ## Scope
 
-Promote full clean-room `MIT` Zed Editor and Zed Delta parity into `v0.1.0` (`36` crates, layered atop RSCode Checkpoint `0G`).
-Promote `srx-collab` and `srx-remote` into Checkpoint `0H`.
+Keep clean-room Zed Editor and Zed Delta parity on the backlog after the lean `v0.1.0` `CUJ 1` cut.
+Ship `srx-collab` in `v0.2.0`. Ship `srx-remote` in `v0.3.0`.
 Refuse all `GPL-3.0`/`AGPL-3.0` crates (`zed`, `delta-claude`), proprietary `DeltaDB`, Zed Cloud billing, and telemetry.
 
 ## Verification Gates

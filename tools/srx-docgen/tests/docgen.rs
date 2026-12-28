@@ -1081,7 +1081,7 @@ fn roadmap_partition_drift_catches_stale_and_accepts_canonical() {
     fs::write(
         dir.join("design/roadmap.md"),
         format!(
-            "# Roadmap\n\n{header}\n## 3. Partition\n\n| Release | Checkpoint | Count | Crates | Scope |\n| :--- | :--- | ---: | :--- | :--- |\n| **`v0.1.0`** | `0C` | 38 | `a` | All |\n| **`v0.2.0`** | `D` | 3 | `b` | All |\n| **`v0.3.0`** | `E` | 0 | `c` | All |\n| **`v0.4.0`** | `F` | 3 | `d` | All |\n\n## 4. Next\n"
+            "# Roadmap\n\n{header}\n## 3. Partition\n\n| Release | Checkpoint | Count | Crates | Scope |\n| :--- | :--- | ---: | :--- | :--- |\n| **`v0.1.0`** | `0C` | 21 | `a` | All |\n| **`v0.2.0`** | `D` | 8 | `b` | All |\n| **`v0.3.0`** | `E` | 5 | `c` | All |\n| **`v0.4.0`** | `F` | 10 | `d` | All |\n\n## 4. Next\n"
         ),
     )
     .ok();
@@ -1113,7 +1113,7 @@ fn roadmap_partition_drift_catches_stale_and_accepts_canonical() {
 
     fs::write(
         dir.join("design/sample.md"),
-        format!("# Sample\n\n{header}\nCurrent partition `38 + 3 + 0 + 3 = 44`.\n"),
+        format!("# Sample\n\n{header}\nCurrent partition `21 + 8 + 5 + 10 = 44`.\n"),
     )
     .ok();
     let (_facts, after) = check_all(&dir).unwrap_or_else(|e| panic!("check2 failed: {e}"));

@@ -17,7 +17,7 @@
 
 This document is an additive refinement on top of [shell.md](./shell.md). It does not create a second shell or a second layout file. It adopts `shell.md` rules for unconditional `srx-kit::tools`, `shell-layout.v2.json`, opcodes `0x00C2..=0x00C5`, and the `60 s` lazy `srx-webview` reap TTL. It also adopts the centered `MainStage` (`StageMode::Editor` and `StageMode::Split`) for `Open File`, plus `Cmd+K` and `KeymapPreset::Sublime` precedence.
 
-`OpenCode` refers to both the upstream rival product analyzed in [opencode-desktop](../dossiers/opencode-desktop/README.md) and Sharbh's clean-room backend module (`srxd/src/opencode.rs`). Sharbh ships `38` `v0.1.0` runtime crates (`44` total through `v0.4.0`). Seven crates form the surface stack: `srxd` (local daemon), `srx` (CLI), `srx-tui` (SSH client), `srx-ui` (Desktop GUI), `srx-web` (Web client), `srx-relay` (HTTP/SSE/WS gateway), and `srx-mobile` (shared mobile library).
+`OpenCode` refers to both the upstream rival product analyzed in [opencode-desktop](../dossiers/opencode-desktop/README.md) and Sharbh's clean-room backend module (`srxd/src/opencode.rs`). Sharbh ships `21` `v0.1.0` runtime crates (`44` total through `v0.4.0`). Seven crates form the surface stack: `srxd` (local daemon), `srx` (CLI), `srx-tui` (SSH client), `srx-ui` (Desktop GUI), `srx-web` (Web client), `srx-relay` (HTTP/SSE/WS gateway), and `srx-mobile` (shared mobile library).
 
 On Desktop, this design unifies chat on `self.oc` inside six `PartRegion` entities: `TopBar`, `WorkspaceRail`, `MainStage`, `ToolDrawer`, `TerminalDock`, and `StatusBar`. `TopBar` hosts the `Zone 0` Approval Beacon (`Alt+A`), which stays permanently immune to `Esc` dismissal for `Tier-3` `Cedar` policy approvals. Secondary views move behind `Cmd+K` and `Cmd+,` Settings. Those secondary views include `Board`, `Roadmap`, `Proposals`, `ADE` (Agent Development Environment status), `Schedules`, `Plugins`, `Pairing`, and `Report`.
 
@@ -65,7 +65,7 @@ Key Sharbh terms used in this document:
 * **No bundled browser or banned codecs:** Exclude WebKit, Chromium/CEF, `mupdf`, `ffmpeg`, `symphonia` (`MPL-2.0`), and `resvg`/`usvg` (`MPL-2.0`) from `srxd`, `srx-ui`, and `srx-web`.
 * **No Chromium CDP pixel remoting or SHM mapping:** Do not stream `PackedRasterFrameV1` SHM into `srx-ui` (`INV-GUI-12`) or `2-5 FPS` pixel WebSockets to Mobile in `v0.1.0`.
 * **No bespoke SVG rasterizer or Mobile VT parser:** Exclude custom SVG rasterizers from `srx-webview` and bespoke VT state machines from `srx-mobile`.
-* **No C-ABI, storage, or crate-cap breaks:** Keep the eight-symbol `srx_mobile.h` C-ABI (`SRX_MOBILE_ABI_VERSION = 1`), zero browser storage in `srx-web`, and the `38` `v0.1.0` (`44` total) crate cap.
+* **No C-ABI, storage, or crate-cap breaks:** Keep the eight-symbol `srx_mobile.h` C-ABI (`SRX_MOBILE_ABI_VERSION = 1`), zero browser storage in `srx-web`, and the `21` `v0.1.0` (`44` total) crate cap.
 * **No on-device Mobile LLM or multi-buffer IDE:** Keep Mobile as a companion client.
 * **No TV Kiosk write paths:** Keep TV Kiosk (`--kiosk-tv`, `srx-web?mode=tv`) read-only at `<= 2 Hz` (`INV-SURF-10`).
 * **No Track B widgets in `sharbh`:** Route `Prangri` widgets to `Tantrh/prangri` via `srx-kit::StranglerSeam`.

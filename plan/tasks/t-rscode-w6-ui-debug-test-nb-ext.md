@@ -5,7 +5,7 @@ id = "01a2a21b-7d67-738f-b5e4-2037ae93eb6a"
 key = "t-rscode-w6-ui-debug-test-nb-ext"
 kind = "task"
 title = "Wire DAP debug, Test Explorer, Notebooks, out-of-process Webview, and WASI plugins into srx-ui"
-status = "done"
+status = "backlog"
 priority = "p1"
 epic = "e-cp0g-rscode-parity"
 depends_on = ["t-rscode-w4-tasks-i18n-trust", "t-rscode-w5-ui-workbench-editor", "t-crate-srx-debug", "t-crate-srx-webview", "t-crate-srx-wasm-wit"]
@@ -14,7 +14,7 @@ depends_on = ["t-rscode-w4-tasks-i18n-trust", "t-rscode-w5-ui-workbench-editor",
 checkpoint = "0G"
 crates = ["srx-ui", "srx-debug", "srx-webview", "srx-wasm", "srx-drive"]
 freeze = ["FF-054", "FF-055", "FF-056", "FF-095", "FF-116", "FF-153", "FF-154"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "specs/surfaces.md"
 ```
 

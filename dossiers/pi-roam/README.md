@@ -218,7 +218,7 @@ flowchart LR
 
 ### How Sharbh Outperforms or Uses It
 
-* **Native 3-OS GPUI + native iOS/Android + `0 B JS` Web:** Ships desktop (`srx-ui`), Web (`srx-web`), SSH TUI (`srx-tui`), CLI (`srx`), TV kiosk, and native SwiftUI/Compose (`srx-mobile` frozen 8-symbol C-ABI) inside `38` `v0.1.0` pure-Rust crates.
+* **Native 3-OS GPUI + native iOS/Android + `0 B JS` Web:** Ships desktop (`srx-ui`), Web (`srx-web`), SSH TUI (`srx-tui`), CLI (`srx`), TV kiosk, and native SwiftUI/Compose (`srx-mobile` frozen 8-symbol C-ABI) inside the `44` pure-Rust runtime crates after the lean `v0.1.0` cut.
 * **Immutable kernel security:** Enforces `Cedar` policies, OS sandboxes, hash-chained `srx-audit.db` receipts, `LinearSecretMatcher` scrubbing, DNS-rebinding `Host` checks, and tighten-only untrusted repo precedence.
 * **Zero SaaS lock-in and zero JS runtime:** Keeps `AirgapLocal` default with opt-in self-hosted `srx-relay`, declarative `0 B JS` widgets, and `WASI 0.3` plugins instead of Node.js, `sw.js`, or arbitrary iframe JavaScript.
 

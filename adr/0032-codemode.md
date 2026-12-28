@@ -12,7 +12,7 @@
 
 [ADR-0029](./0029-ptc.md) ships read-only `srx-ptc` `Code Mode` inside `v0.1.0` Checkpoint `0G` (`FF-039`). Four follow-on items (`NG-1`–`NG-4`) were deferred to `v0.2.0`: mutating script orchestration, cross-restart checkpoint resume, unified multi-surface trace UI, and opt-in inbound BYO MCP plus local grammar guidance.
 
-All four extensions keep zero new external Cargo dependencies and stay inside the frozen `44`-crate `Track A` cap (`38 + 3 + 0 + 3 = 44`).
+All four extensions keep zero new external Cargo dependencies and stay inside the frozen `44`-crate `Track A` cap (`21 + 8 + 5 + 10 = 44`).
 
 ## Decision
 

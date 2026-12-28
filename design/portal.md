@@ -23,7 +23,7 @@ The static `/contain/` comparison page ([Showcase Design](./showcase.md)) ships 
 
 ### Key Terms Used in This Document
 
-* **Roadmap crate partition (`38 + 3 + 0 + 3 = 44`):** `38` runtime crates in `v0.1.0`, `3` in `v0.2.0`, `0` in `v0.3.0`, and `3` in `v0.4.0` ([roadmap.md](./roadmap.md)). Standalone repo tools (`srx-xtask`, `srx-docgen`, `srx-font`, `srx-track`, `srx-flow`, `srx-research`, `srx-dossier`, `srx-site`, `srx-pitch`) sit outside this count.
+* **Roadmap crate partition (`21 + 8 + 5 + 10 = 44`):** `21` runtime crates in `v0.1.0`, `8` in `v0.2.0`, `5` in `v0.3.0`, and `10` in `v0.4.0` ([roadmap.md](./roadmap.md)). Standalone repo tools (`srx-xtask`, `srx-docgen`, `srx-font`, `srx-track`, `srx-flow`, `srx-research`, `srx-dossier`, `srx-site`, `srx-pitch`) sit outside this count.
 * **Checkpoints `0A`–`0C`:** Early `v0.1.0` build milestones ending at Checkpoint `0C`, when runnable `srx` binaries compile and test Sharbh itself (self-hosting).
 * **Six Native Surfaces:** CLI, TUI, Desktop GUI, Web (`srx-web`), Mobile/Tablet, and TV.
 * **Four Verdict Tiers:** `Supersede` (build native Rust replacement), `Foundation` (reuse permissive crate or open spec), `Interop` (optional external target), and `Disqualified` (exclude code/runtime due to license or supply chain).
@@ -52,7 +52,7 @@ Raw Markdown on GitHub leaves five concrete user, learning, and security gaps fo
 <!-- srx:sync:start:design_index_stats -->
 * **Total Tool Dossiers:** 1004 (7 manual source-level audits + 997 track dossiers)
 * **Verdict Breakdown:** `Supersede`: 275 | `Foundation`: 64 | `Interop`: 545 | `Disqualified`: 120
-* **Roadmap Partition:** `38 + 3 + 0 + 3 = 44` crates (`v0.1.0` through `v1.0.0`)
+* **Roadmap Partition:** `21 + 8 + 5 + 10 = 44` crates (`v0.1.0` through `v1.0.0`)
 * **Core Artifacts:** 15 principles | 10 crate specs | 35 ADRs | 20 feature docs (16 subsystem) | 452 papers
 <!-- srx:sync:end:design_index_stats -->
 2. **No role-based onboarding or interactive drills:** Interns, Developers, Architects, and Product Managers need different reading paths. Raw specs provide no guided exercises for Cedar policies, prompt budgets, Trishula postures, or CAS `/undo` recovery.
@@ -68,7 +68,7 @@ Raw Markdown on GitHub leaves five concrete user, learning, and security gaps fo
 
 | Metric | Phase | Target | Hard CI Gate |
 | :--- | :---: | :--- | :--- |
-| Runtime crate partition | All | `38 + 3 + 0 + 3 = 44` unchanged | `crates/srx-site` stays flat standalone tooling outside the `44`-crate count |
+| Runtime crate partition | All | `21 + 8 + 5 + 10 = 44` unchanged | `crates/srx-site` stays flat standalone tooling outside the `44`-crate count |
 | Zero JS and zero WASM (non-arcade routes) | Phase 1–2 | `0 B` JS and `0 B` WASM outside optional `/learn/play/cedar/*` | `0` `.js` files in repo; `0` non-arcade JS/WASM in `dist/`; `0` total on `gh-pages`; `cargo-deny` exits `0` |
 | Corpus and `spec_ref` parity | Phase 1+ | `100%` parity across `srx-docgen`, `srx-track`, `srx-research`, tracks, and drills | Build fails on any dossier, verdict, paper, link, or `spec_ref` anchor mismatch |
 | Static page byte budget | Phase 1+ | `<= 60 KB` gzip per page (explorer table `<= 120 KB` gzip) | Hard CI cap `<= 150 KB` gzip on `/tools/`; `< 25 MB` total for `dist/gh-pages` |

@@ -5,7 +5,7 @@ id = "01a293f0-0009-7000-8000-000000000009"
 key = "t-zed-wave8-e2e-mobile-parity"
 kind = "task"
 title = "Zed Delta Persistence, Live CLI/TUI/GPUI/Web RPCs, and Apple/Android Parity"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0h-zed-parity"
 depends_on = ["t-zed-wave7-live-parity"]
@@ -15,7 +15,7 @@ labels = ["checkpoint-0h", "zed-parity", "zed-delta", "wave-8"]
 checkpoint = "0H"
 crates = ["srxd", "srx", "srx-tui", "srx-ui", "srx-web"]
 freeze = ["FF-204", "FF-205", "FF-206", "FF-207"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "design/zed.md"
 ```
 

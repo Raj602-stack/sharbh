@@ -9,7 +9,7 @@
 <!-- srx:sync:start:design_index_stats -->
 * **Total Tool Dossiers:** 1004 (7 manual source-level audits + 997 track dossiers)
 * **Verdict Breakdown:** `Supersede`: 275 | `Foundation`: 64 | `Interop`: 545 | `Disqualified`: 120
-* **Roadmap Partition:** `38 + 3 + 0 + 3 = 44` crates (`v0.1.0` through `v1.0.0`)
+* **Roadmap Partition:** `21 + 8 + 5 + 10 = 44` crates (`v0.1.0` through `v1.0.0`)
 * **Core Artifacts:** 15 principles | 10 crate specs | 35 ADRs | 20 feature docs (16 subsystem) | 452 papers
 <!-- srx:sync:end:design_index_stats -->
 
@@ -33,7 +33,7 @@ Sharbh replaces fragmented wrappers with one local-first control daemon (`srxd`,
 
 Sharbh ships with zero mandatory accounts, zero default telemetry, and `AirgapLocal` defaults.
 
-[ADR-0034](../adr/0034-rings.md) enforces a five-layer (`L0`–`L4`) monotonic dependency graph across all `44` workspace crates (`38 + 3 + 0 + 3 = 44`). It scopes the initial `v0.1.0` `CUJ 1` GA cut to the `21`-crate `L0+L1` core with live `ADEMark` receipts.
+[ADR-0034](../adr/0034-rings.md) enforces a five-layer (`L0`–`L4`) monotonic dependency graph across all `44` workspace crates (`21 + 8 + 5 + 10 = 44`). It scopes the initial `v0.1.0` `CUJ 1` GA cut to the `21`-crate `L0+L1` core with live `ADEMark` receipts.
 
 ---
 
@@ -120,7 +120,7 @@ Sharbh gates public launch claims strictly to milestones verified in [roadmap.md
 | Release | Readiness Scope | Primary GTM Goal | Concrete Proof Artifact |
 | :--- | :--- | :--- | :--- |
 | **`v0.0.1` (Current)** | Specs, ADRs, principles, brand, fonts, arcade, and dossier catalog | Build architectural credibility and contributor alignment | Public `tantrh.github.io/sharbh`, `sharbh.dev`, and zero-violation CI gates |
-| **`v0.1.0`** | First usable multi-surface ADE (`38` crates: 3-OS Desktop, CLI/TUI, Mobile, Relay, Verify/Index, `srx-collab`, `srx-remote`, and pure-Rust RSCode and Zed Editor parity) | Win early solo staff engineers and parallel worktree operators | Reproducible `ADEMark` RSS/cold-start numbers (`Checkpoint 0B`) and signed installers |
+| **`v0.1.0`** | Lean `CUJ 1` CLI/TUI ADE (`21` crates, `L0+L1`: CoW worktrees, secret proxy, `srx-verify`, signed `ADEMark` receipts) | Win early solo staff engineers and parallel worktree operators | Reproducible `ADEMark` RSS/cold-start numbers and signed installers |
 | **`v0.2.0`** | Design, Bots, and Dream (`srx-design`, `srx-bots`, `srx-dream`) | Expand into small teams replacing SaaS collaboration and cloud PR bots | Bidirectional webhook/bot sync and design-workflow receipts |
 | **`v0.3.0`** | TV and Web Marketplace parity (`app.sharbh.dev` handoff surface) | Remove friction for browser, tablet, TV, and remote reviewers | E2E-encrypted browser pairing paired to self-hosted `srxd` |
 | **`v0.4.0`** | Computer, Cluster, and Telemetry (`srx-computer`, `srx-cluster`, `srx-telemetry`) | Scale enterprise automation, K8s burst, and opt-in `OTLP` telemetry | 3-OS AX automation, `K8sJobTarget` cluster burst, and `OTLP` opt-in receipts |

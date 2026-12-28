@@ -5,7 +5,7 @@ id = "01a293f0-1002-7000-8000-000000000499"
 key = "t-zed-security-collab"
 kind = "task"
 title = "Harden Zed security boundaries, PDF action scan, and Multiplayer Threads"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0h-zed-parity"
 labels = ["v0.1.0", "zed", "security", "collab"]
@@ -14,7 +14,7 @@ labels = ["v0.1.0", "zed", "security", "collab"]
 checkpoint = "0H"
 crates = ["srx-policy", "srx-kit", "srx-proto", "srx-collab", "srx-webview", "srx-ui", "srxd", "srx-tui", "srx-web", "srx-mobile", "srx-relay", "srx", "srx-vcs", "srx-site", "srx-xtask"]
 freeze = ["FF-105", "FF-155", "FF-156", "FF-157", "FF-158", "FF-159", "FF-160", "FF-161", "FF-162", "FF-163", "FF-164", "FF-165", "FF-166", "FF-204", "FF-205", "FF-206", "FF-207"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "design/zed.md"
 ```
 

@@ -5,12 +5,12 @@ id = "01a293eb-a792-7846-bce8-c371c174102e"
 key = "e-cp0d-desktop"
 kind = "epic"
 title = "3-OS Native Desktop Workbench"
-status = "done"
+status = "backlog"
 priority = "p1"
 
 [ext]
 checkpoint = "0D"
-milestone = "v0.1.0-alpha.1"
+milestone = "v0.2.0"
 ```
 
 # 3-OS Native Desktop Workbench

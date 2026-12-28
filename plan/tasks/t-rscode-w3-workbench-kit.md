@@ -5,7 +5,7 @@ id = "01a2a21b-7b04-7695-b274-217b6246e0a3"
 key = "t-rscode-w3-workbench-kit"
 kind = "task"
 title = "Implement srx-kit EditorGrid, QuickInput palette, panels, breadcrumbs, settings/keybindings, and VS Code importer"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0g-rscode-parity"
 depends_on = ["t-rscode-w1-editor-core", "t-crate-srx-ui"]
@@ -14,7 +14,7 @@ depends_on = ["t-rscode-w1-editor-core", "t-crate-srx-ui"]
 checkpoint = "0G"
 crates = ["srx-kit"]
 freeze = ["FF-075", "FF-148", "FF-149", "FF-150"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "specs/surfaces.md"
 ```
 

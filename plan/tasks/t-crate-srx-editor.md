@@ -5,7 +5,7 @@ id = "01a293eb-ac70-761d-92ec-d80dd7b29673"
 key = "t-crate-srx-editor"
 kind = "task"
 title = "Implement srx-editor rope buffer, diff, TokenStore, and search"
-status = "done"
+status = "backlog"
 priority = "p1"
 epic = "e-cp0d-desktop"
 depends_on = ["t-crate-srx-vcs"]
@@ -15,7 +15,7 @@ labels = ["checkpoint-0d", "editor"]
 checkpoint = "0D"
 crates = ["srx-editor"]
 freeze = ["FF-041", "FF-042", "FF-043", "FF-124"]
-milestone = "v0.1.0-alpha.1"
+milestone = "v0.1.0"
 spec = "features/editor.md"
 ```
 

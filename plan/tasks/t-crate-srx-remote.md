@@ -5,7 +5,7 @@ id = "01a299a0-2002-7000-8000-000000000412"
 key = "t-crate-srx-remote"
 kind = "task"
 title = "Implement srx-remote SSH servers, WSL 2 vsock, cloud VMs, and federated dispatch"
-status = "done"
+status = "backlog"
 priority = "p2"
 epic = "e-v04-remote-cluster"
 depends_on = ["t-v04-schema-v4-mdm"]
@@ -15,7 +15,7 @@ labels = ["v0.4.0", "remote", "ssh", "vm"]
 checkpoint = "4A"
 crates = ["srx-remote", "srx-sys", "srx-sandbox", "srx-store", "srxd"]
 freeze = ["FF-110", "FF-111", "FF-112", "FF-113", "FF-118", "FF-122"]
-milestone = "v0.4.0"
+milestone = "v0.3.0"
 spec = "specs/compute.md"
 ```
 

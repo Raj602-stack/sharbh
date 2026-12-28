@@ -5,7 +5,7 @@ id = "01a293f0-0002-7000-8000-000000000002"
 key = "t-zed-wave1-editor-lsp"
 kind = "task"
 title = "Implement GPUI editor canvas, multibuffer, splits, palette, LSP, and Vim/Helix engine"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0h-zed-parity"
 depends_on = ["t-crate-srx-ui", "t-crate-srx-editor", "t-crate-srx-verify-index"]
@@ -15,7 +15,7 @@ labels = ["checkpoint-0h", "zed-parity", "wave-1"]
 checkpoint = "0H"
 crates = ["srx-editor", "srx-index", "srx-kit", "srx-ui"]
 freeze = ["FF-155", "FF-156", "FF-157", "FF-158", "FF-159"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "features/editor.md"
 ```
 

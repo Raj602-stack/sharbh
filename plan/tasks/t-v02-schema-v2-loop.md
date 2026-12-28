@@ -5,7 +5,7 @@ id = "01a2982b-4c36-7907-81d6-6b5843f943e4"
 key = "t-v02-schema-v2-loop"
 kind = "task"
 title = "Migrate srx-kernel.db to user_version 2 with unified /loop and usage parsers"
-status = "done"
+status = "backlog"
 priority = "p1"
 epic = "e-v02-platform"
 depends_on = ["t-crate-srx-verify-index"]
@@ -38,7 +38,7 @@ Migrate `srx-kernel.db` from `user_version = 1` to `2` and activate unified `/lo
 
 ## Verification
 
-* Passed `cargo fmt -p srx-store -p srx-kernel -p srx-agent -- --check`.
-* Passed `cargo test -p srx-store -p srx-kernel -p srx-agent` (including `v2_migration` 4/4 and `v2_loop_usage` 2/2).
-* Passed `cargo clippy -p srx-store -p srx-kernel -p srx-agent --all-targets -- -D warnings`.
+* Pending `cargo fmt -p srx-store -p srx-kernel -p srx-agent -- --check`.
+* Pending `cargo test -p srx-store -p srx-kernel -p srx-agent` (including `v2_migration` 4/4 and `v2_loop_usage` 2/2).
+* Pending `cargo clippy -p srx-store -p srx-kernel -p srx-agent --all-targets -- -D warnings`.
 * Verified zero new external crates via `cargo tree --no-default-features --depth 1`.

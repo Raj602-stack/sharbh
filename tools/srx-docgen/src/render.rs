@@ -35,7 +35,7 @@ pub fn render_block(id: &str, facts: &RepoFacts) -> Option<String> {
     let out = match id {
         "readme_status" => format!(
             "> [!NOTE]\n\
-             > **Release status (`VERSION {v}`):** This repository holds architecture specs, {p_count} core principles, {adr_prose_label}, and a release roadmap. **Available today:** the [Cross-ADE feature matrix](./features/matrix.md), the [{total_d}-tool audit](./dossiers/README.md), [{papers} papers](./research/README.md), and [{specs} crate specs](./specs/README.md). **Next milestone (`v0.1.0`):** a 3-OS Desktop, TUI, Mobile/Relay, Verify/Index, and full pure-Rust RSCode IDE ADE (`{v010}` crates; `9` CLI binaries, `16` desktop binaries, `srx-mobile`, and `srx-relay`).",
+             > **Release status (`VERSION {v}`):** This repository holds architecture specs, {p_count} core principles, {adr_prose_label}, and a release roadmap. **Available today:** the [Cross-ADE feature matrix](./features/matrix.md), the [{total_d}-tool audit](./dossiers/README.md), [{papers} papers](./research/README.md), and [{specs} crate specs](./specs/README.md). **Next milestone (`v0.1.0`):** the lean `CUJ 1` CLI/TUI ADE (`{v010}` crates, `L0+L1`) with CoW worktrees, secret proxy, and signed `ADEMark` receipts. Desktop, mobile, web, and IDE parity wait for later layers.",
             p_count = facts.principles.len(),
             total_d = d.total,
             papers = facts.paper_count,
@@ -104,7 +104,7 @@ pub fn render_block(id: &str, facts: &RepoFacts) -> Option<String> {
              * [design/platforms.md](./design/platforms.md) — Dedicated platforms (`hub.sharbh.dev`, `api.sharbh.dev`, `ADR-0014`), manifest trust, and aggregator interop.\n\
              * [design/marketplace.md](./design/marketplace.md) — Federated marketplace catalog, static discovery, and verified distribution.\n\
              * [design/plugins.md](./design/plugins.md) — Unified plugin ecosystem (`ADR-0015`), `plugin.toml`, and `O(1)` `Cedar` templates.\n\
-             * [design/ptc.md](./design/ptc.md) — Pure-Rust read-only `srx-ptc` Code Mode (`v0.1.0` `0G`, `FF-039`), hybrid discovery, and VM taint tracking.\n\
+             * [design/ptc.md](./design/ptc.md) — Pure-Rust read-only `srx-ptc` Code Mode (`v0.4.0`, `FF-039`), hybrid discovery, and VM taint tracking.\n\
              * [design/codemode.md](./design/codemode.md) — Code Mode `v0.2.0` extensions (`ADR-0029`, proposed `ADR-0032`): sequential mutations, AEAD resume, trace UI, and BYO MCP.\n\
              * [design/blobs.md](./design/blobs.md) — Content-verified blob and BitTorrent distribution (`srx-blob`, `ADR-0016`).\n\
              * [design/inference.md](./design/inference.md) — Local-first hybrid LLM inference (`ADR-0011`), `WeightCasStore`, and KV telemetry.\n\
@@ -132,13 +132,13 @@ pub fn render_block(id: &str, facts: &RepoFacts) -> Option<String> {
              * [design/mesh.md](./design/mesh.md) — Decentralized distributed compute and inference mesh architecture.\n\
              * [design/identity.md](./design/identity.md) — P2P-first cryptographic identity (`SrxId`), zero-knowledge multi-surface vaults, and external OIDC/JWKS federation.\n\
              * [design/pitch.md](./design/pitch.md) — Trika pitch deck and `/investors/` structure.\n\
-             * [design/sublime.md](./design/sublime.md) — `0.1.0` Sublime Text core editing parity specification.\n\
-             * [design/outliner.md](./design/outliner.md) — Clean-room `v0.1.0` Logseq Outliner Core (`FF-227`–`FF-230`), peer `MainStage` view, dual-grammar parser, and multi-surface parity.\n\
+             * [design/sublime.md](./design/sublime.md) — Sublime Text core editing parity specification after `v0.1.0`.\n\
+             * [design/outliner.md](./design/outliner.md) — Clean-room Logseq Outliner Core after `v0.1.0` (`FF-227`–`FF-230`), peer `MainStage` view, dual-grammar parser, and multi-surface parity.\n\
              * [design/morph.md](./design/morph.md) — Core auto-detected Morphing UI (`F0`–`F4`), uncapped VRR refresh, and dual `UiCore`/`UiGlamour` leases.\n\
              * [design/voice.md](./design/voice.md) — Trika verbal identity kit (`brand/VOICE.md`), locked taglines, phonetics, and `Apache-2.0` copy rules.\n\
-             * [design/t3code.md](./design/t3code.md) — `0.1.0` T3 Code parity and minimal thread-first workbench delta (seven internal tools).\n\
-             * [design/zed.md](./design/zed.md) — `0.1.0` Zed Editor and Zed Delta full parity specification.\n\
-             * [design/opencode.md](./design/opencode.md) — Minimal session-first OpenCode Desktop and Mobile surfaces (`0I`, `FF-179`–`FF-186`) and five isolated internal tools.\n\
+             * [design/t3code.md](./design/t3code.md) — T3 Code parity and minimal thread-first workbench delta after `v0.1.0` (seven internal tools).\n\
+             * [design/zed.md](./design/zed.md) — Zed Editor and Zed Delta parity specification after `v0.1.0`.\n\
+             * [design/opencode.md](./design/opencode.md) — Minimal session-first OpenCode Desktop and Mobile surfaces after `v0.1.0` (`FF-179`–`FF-186`) and five isolated internal tools.\n\
              * [design/antigravity.md](./design/antigravity.md) — Minimalist high-speed Antigravity workbench, 4-tool contextual pane, and 7-surface rollout.\n\
              * [design/showcase.md](./design/showcase.md) — \"Attack vs. Contain\" live showcase (`sharbh.dev/contain/` and `srx demo`).\n\
              * [design/replay.md](./design/replay.md) — Phase 2 RFC for `srx demo --card` proof cards and isolated `/contain/replay/` DSSE receipt verification.\n\

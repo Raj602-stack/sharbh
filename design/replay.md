@@ -50,7 +50,7 @@ Phase 1 (`/contain/*` and `srx demo`) solves the 10-second demo and local proof 
 ## Goals
 
 * **Distinct proof cards (`P-06`):** Emit local `1200x630` `Register A` cards labeled `LOCAL OS CONTAINMENT PROOF` with honest `EgressEnforcement` tiers.
-* **Zero dependency growth:** Add zero new crates to the `38 + 3 + 0 + 3 = 44` partition and zero new dependencies to `crates/srx/Cargo.toml`.
+* **Zero dependency growth:** Add zero new crates to the `21 + 8 + 5 + 10 = 44` partition and zero new dependencies to `crates/srx/Cargo.toml`.
 * **Preserve `/contain/*` purity:** Keep `/contain/` and all four scenario permalinks at `0 B` JS and `0 B` WASM on both `gh-pages` and `website`.
 * **Zero-upload browser checks:** Run all receipt checks locally in browser memory under `connect-src 'none'`.
 * **Zero tracked `.js` files:** Emit the generated verifier module at build time so `count_repo_js_files == 0` stays intact in Git.

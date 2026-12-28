@@ -5,7 +5,7 @@ id = "01a2982b-4be3-78e9-b120-56f316724916"
 key = "t-def-005-gpu-a11y-gates"
 kind = "task"
 title = "Close DEF-005 with real-GPU W1-W4, W5 Web, and AccessKit latency gates"
-status = "done"
+status = "backlog"
 priority = "p1"
 epic = "e-def-gates"
 depends_on = ["t-crate-srx-ui"]
@@ -15,7 +15,7 @@ labels = ["deferred", "surfaces", "perf"]
 checkpoint = "0F"
 crates = ["srx-drive", "srx-ui", "srx-web", "srx-kit"]
 freeze = ["FF-067", "FF-068"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "specs/surfaces.md"
 ```
 

@@ -5,7 +5,7 @@ id = "01a293f0-000b-7000-8000-00000000000b"
 key = "t-zed-wave10-complete-parity"
 kind = "task"
 title = "Complete 8/8 Delta RPC Write-Through, Kiosk Hardening, Player Colors, and CLI/Web Parity"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0h-zed-parity"
 depends_on = ["t-zed-wave9-ux-schemas-polish"]
@@ -15,7 +15,7 @@ labels = ["checkpoint-0h", "zed-parity", "zed-delta", "wave-10"]
 checkpoint = "0H"
 crates = ["srx-ui", "srx", "srx-web", "srx-site"]
 freeze = ["FF-204", "FF-205", "FF-206", "FF-207"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "design/zed.md"
 ```
 

@@ -5,7 +5,7 @@ id = "01a2a21b-7c73-7bd6-9083-ea686f12a421"
 key = "t-rscode-w5-ui-workbench-editor"
 kind = "task"
 title = "Wire full RSCode workbench, EditorGrid, LSP overlays, Find/Replace, 3-way merge, and SCM graph into srx-ui"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0g-rscode-parity"
 depends_on = ["t-rscode-w2-lsp-client", "t-rscode-w3-workbench-kit"]
@@ -14,7 +14,7 @@ depends_on = ["t-rscode-w2-lsp-client", "t-rscode-w3-workbench-kit"]
 checkpoint = "0G"
 crates = ["srx-ui", "srx-drive"]
 freeze = ["FF-146", "FF-147", "FF-148", "FF-149", "FF-151"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "specs/surfaces.md"
 ```
 

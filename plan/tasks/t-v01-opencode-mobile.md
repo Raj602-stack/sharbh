@@ -5,7 +5,7 @@ id = "01a29f00-2222-7000-8000-000000000004"
 key = "t-v01-opencode-mobile"
 kind = "task"
 title = "Implement OpenCode Mobile parity, E2EE push decrypt, and signed approvals"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-v01-opencode"
 depends_on = ["t-v01-opencode-core"]
@@ -15,7 +15,7 @@ labels = ["opencode", "mobile", "relay", "v0.1.0"]
 checkpoint = "0I"
 crates = ["srx-mobile", "srx-relay"]
 freeze = ["FF-186"]
-milestone = "v0.1.0"
+milestone = "v0.3.0"
 ```
 
 # Implement OpenCode Mobile parity, E2EE push decrypt, and signed approvals

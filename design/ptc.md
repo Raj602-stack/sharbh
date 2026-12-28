@@ -12,7 +12,7 @@
 
 ## Overview
 
-Sharbh promotes `FF-039` (`Code Mode` / `Programmatic Tool Calling`) from `v0.4.0` into `v0.1.0` Checkpoint `0G`. This work stays inside the frozen `44`-crate `Track A` cap (`38` `v0.1.0` + `3` `v0.2.0` + `0` `v0.3.0` + `3` `v0.4.0`).
+Sharbh keeps `FF-039` (`Code Mode` / `Programmatic Tool Calling`) on `v0.4.0` with `srx-wasm`. This work stays inside the frozen `44`-crate `Track A` cap (`21` `v0.1.0` + `8` `v0.2.0` + `5` `v0.3.0` + `10` `v0.4.0`).
 
 `Code Mode` lets `srx-agent` replace sequential JSON tool round-trips with one bounded script. That script runs loops, branches, filters, aggregation, and parallel reads inside a disposable `srx-wasm` worker under `srx-jail`. The worker returns a compact summary instead of raw payloads.
 
@@ -52,8 +52,8 @@ Sharbh delivers `Code Mode` in three stages:
 | **`ActionRisk`** | Declared `TN`: `srx-proto` enum: `0 = ReadOnly`, `1 = LocalStateWrite`, `2 = ExternalRead`, `3 = ExternalWrite`, `4 = ProcessOrNetworkExec`, `5 = DestructiveOrPrivilege`. |
 | **`TrustRank`** | Declared `TN`: ordered taint lattice (`UntrustedExternal < RepoUnverified < ToolOutput < VerifiedArtifact < OperatorSigned`). |
 | **`Zone 0`** | Declared `TN`: immutable startup system prompt prefix inside `PromptAssembler`. |
-| **`Track A`** | Declared `TN`: frozen `44`-crate pure-Rust Sharbh ADE workspace (`38` `v0.1.0` + `3` `v0.2.0` + `0` `v0.3.0` + `3` `v0.4.0`). |
-| **`Checkpoints` (`0A`–`0J`)** | Ordered `v0.1.0` build gates in `design/roadmap.md`: `0A` proto, `0B` daemon/store, `0C` agent, `0F` index/search, `0G` sandbox/wasm/PTC, `0J` GA freeze. |
+| **`Track A`** | Declared `TN`: frozen `44`-crate pure-Rust Sharbh ADE workspace (`21` `v0.1.0` + `8` `v0.2.0` + `5` `v0.3.0` + `10` `v0.4.0`). |
+| **`Checkpoints` (`0A`–`0F`)** | Ordered `v0.1.0` build gates in `design/roadmap.md`: `0A` proto, `0B` daemon/store, `0C` agent, `0F` `srx-verify` GA. WASM/PTC waits for `v0.4.0`. |
 | **`inv-9b` / `RequireDeclassification`** | `Cedar` rule (`baseline.cedar:276-277`) that blocks unpinned external MCP tools, and verdict that demands explicit digest approval before tainted escalation. |
 | **Platform Terms** | `AirgapLocal` (offline-by-default egress), `PairXp` (collaborative session mode), `Tier2OsSandbox` (`srx-jail` OS confinement), `EgressEnforcement::BestEffort` (Windows Job Object tier), `ConfigLayer` (tighten-only config hierarchy), `SecretSlot` (host-only secret vault), `LinearSecretMatcher` (O(n) secret scanner), `CRL` (certificate revocation list), `CAS` (Content-Addressable Storage). |
 

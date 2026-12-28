@@ -5,7 +5,7 @@ id = "01a293f0-000a-7000-8000-00000000000a"
 key = "t-zed-wave9-ux-schemas-polish"
 kind = "task"
 title = "GPUI Delta Inspector Controls, Zero-JS Web Filters, and Zed/Delta JSON Schemas"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0h-zed-parity"
 depends_on = ["t-zed-wave8-e2e-mobile-parity"]
@@ -15,7 +15,7 @@ labels = ["checkpoint-0h", "zed-parity", "zed-delta", "wave-9"]
 checkpoint = "0H"
 crates = ["srx-ui", "srx-web", "srx-site"]
 freeze = ["FF-204", "FF-205", "FF-206", "FF-207"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "design/zed.md"
 ```
 

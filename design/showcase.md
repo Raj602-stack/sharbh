@@ -17,7 +17,7 @@ The scope is one lean Phase 1 static web feature:
 
 * **Static routes (`0 B` JS, `0 B` WASM):** Publish `/contain/` and four static scenario permalinks: `/contain/exfil/`, `/contain/shell/`, `/contain/poison/`, and `/contain/force-push/`. Use pure HTML and CSS under `script-src 'none'`.
 * **Build-time policy parity:** Check every browser scenario against `CedarPolicyEngine` and `policies/baseline.cedar` before publication.
-* **Zero new crates:** Add zero crates to the `38 + 3 + 0 + 3 = 44` core crate partition or the excluded workspace set.
+* **Zero new crates:** Add zero crates to the `21 + 8 + 5 + 10 = 44` core crate partition or the excluded workspace set.
 * **Local containment proof:** Point Result Cards to `srx verify drill` (or its thin `srx demo` alias) in [Proof Design](./proof.md) for local OS containment checks.
 
 This document owns the `/contain/*` route contract and `scenarios/showcase.yaml` (plus its canonical JSON mirror `scenarios/showcase.json`). [Morph Design](./morph.md) owns `/showcase/*` and `FidelityProfile` (`F0`–`F4`). [Proof Design](./proof.md) owns `srx verify drill` and signed `sharbh.attack-proof/v1` receipts. [Portal Design](./portal.md) owns `/` and `#live-playground`.
@@ -30,7 +30,7 @@ This document owns the `/contain/*` route contract and `scenarios/showcase.yaml`
 | **`Cedar`** | Policy language and evaluator in `srx-policy` that returns four-state `PolicyVerdict` decisions from `baseline.cedar`. |
 | **`P-06`** | Evidence honesty principle: never present a simulated browser trace as a signed host OS proof. |
 | **`K-INV-04`** | Append-only audit invariant: undo rewinds file or taint checkpoints, not security block rows. |
-| **`38 + 3 + 0 + 3 = 44`** | Core workspace crate partition: `38` `v0.1.0`, `3` `v0.2.0`, `0` `v0.3.0`, and `3` `v0.4.0` crates. |
+| **`21 + 8 + 5 + 10 = 44`** | Core workspace crate partition: `21` `v0.1.0`, `8` `v0.2.0`, `5` `v0.3.0`, and `10` `v0.4.0` crates. |
 | **`Rung-0` / `Rung-1` / `Rung-2`** | Disclosure ladder: plain summary (`Rung-0`), policy rule ID (`Rung-1`), and audit provenance (`Rung-2`). |
 | **`Register A` / `Register B`** | Visual registers: technical geometric diagrams (`Register A`) and mythic editorial art (`Register B`). |
 | **`CAS` / `cp_0`, `cp_1`** | Content-Addressed Store snapshots that track checkpoint states before (`cp_0`) and after (`cp_1`) Beat 1. |
@@ -57,7 +57,7 @@ Status in the current repository differs from earlier drafts: `crates/srx-kit/sr
 
 * **10-second clarity:** Compare `Normal AI Agent` with `Inside Sharbh` across `exfil`, `shell`, `poison`, `force-push`, and `Normal edit (Allowed)` in `Rung-0` prose.
 * **Exact policy parity:** Match `PolicyVerdict` and `determining_policy_ids` against `CedarPolicyEngine::evaluate` for every scenario tuple.
-* **Zero crate growth:** Keep the `38 + 3 + 0 + 3 = 44` core partition and excluded crate set unchanged.
+* **Zero crate growth:** Keep the `21 + 8 + 5 + 10 = 44` core partition and excluded crate set unchanged.
 * **Zero-script delivery:** Ship `0 B` JS and `0 B` WASM under `script-src 'none'` on both `gh-pages` and `website`.
 * **Evidence honesty (`P-06`):** Call browser summaries **"Result Card"** (simulated policy trace). Reserve **"Attack Proof"** for `srx verify drill`.
 * **Unfurlable permalinks:** Provide static OpenGraph metadata on `/contain/exfil/`, `/contain/shell/`, `/contain/poison/`, and `/contain/force-push/`.

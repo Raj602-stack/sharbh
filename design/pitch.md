@@ -306,7 +306,7 @@ Only **Wave 1** is active below (`0` new crates, `0` Pages media, `0` new submod
   * Update scope-split tables in `business.md`, `venture.md`, and `narrative.md` to the **Seven-Document Strategic Scope Split** (including `./pitch.md` and `./narrative.md`).
   * Narrow the `M0` pitch-deck ban in `venture.md` (`L67`) and `narrative.md` (`L68`) to allow this minimal zero-JS informational thesis page. Update `diligence.md` phrasing (`without a slide deck`) to note the optional `sharbh.dev/investors/` page.
   * Fix `srx-font` classification consistently: `venture.md` classifies `12` excluded crates (`9` standalone tool crates including `srx-pitch` + `3` non-tool packages). Sync `business.md` and `portal.md` to match root `Cargo.toml`.
-  * Sync `portal.md` (`38 + 3 + 0 + 3 = 44` partition, `11` theme families, `Apache-2.0` license) and update stale `MIT` core mentions in `narrative.md` and `sharbh.md` to `Apache-2.0`. Add `pitch/README.md` link to root `README.md`.
+  * Sync `portal.md` (`21 + 8 + 5 + 10 = 44` partition, `11` theme families, `Apache-2.0` license) and update stale `MIT` core mentions in `narrative.md` and `sharbh.md` to `Apache-2.0`. Add `pitch/README.md` link to root `README.md`.
 
 #### 2. `pitch/README.md`, `pitch/deck.yaml`, and `pitch/assets/slide-01.svg`..`slide-10.svg` (Create)
 * **Type / Scope:** Canonical Wave 1 text and vector source (`Tantrh/sharbh`).

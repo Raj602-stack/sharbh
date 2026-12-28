@@ -5,7 +5,7 @@ id = "01a293f0-0006-7000-8000-000000000006"
 key = "t-zed-wave5-configs"
 kind = "task"
 title = "Implement Zed JSONC configs, styles, settings UI, and CLI DX"
-status = "done"
+status = "backlog"
 priority = "p0"
 epic = "e-cp0h-zed-parity"
 depends_on = ["t-zed-wave4-collab-polish"]
@@ -15,7 +15,7 @@ labels = ["checkpoint-0h", "zed-parity", "wave-5"]
 checkpoint = "0H"
 crates = ["srx-kit", "srx-ui", "srx"]
 freeze = ["FF-204", "FF-205"]
-milestone = "v0.1.0"
+milestone = "v0.2.0"
 spec = "features/freeze.md"
 ```
 

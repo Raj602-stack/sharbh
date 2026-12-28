@@ -47,7 +47,7 @@ The static `/contain/` comparison page ([Showcase Design](./showcase.md)) displa
 | **Sharbh** | Local-first pure-Rust Agentic Development Environment (`ADE`) governed by one daemon (`srxd`) and fail-closed `Cedar` policies (`Apache-2.0`). |
 | **`K-INV-15`** | CI dependency wall ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) banning `rustls`, `native-tls`, `iroh`, `ring`, `srxd`, and `argon2` from `crates/srx`, plus `hyper` outside `srx-llm`/`srx-agent`. |
 | **`OS-Peer`** | Process isolation rule ([Specs Index](../specs/README.md) §2) that runs `srx-proxy`, `srx-jail`, and `srx-oracle` as separate binaries instead of linked libraries inside `srx`. |
-| **`38 + 3 + 0 + 3 = 44`** | Canonical workspace crate partition in [Release Roadmap](./roadmap.md): `38` `v0.1.0` core crates, `3` `v0.2.0` crates, `0` `v0.3.0` crates, and `3` `v0.4.0` crates. |
+| **`21 + 8 + 5 + 10 = 44`** | Canonical workspace crate partition in [Release Roadmap](./roadmap.md): `21` `v0.1.0` core crates, `8` `v0.2.0` crates, `5` `v0.3.0` crates, and `10` `v0.4.0` crates. |
 | **`V01_CLI_BINS` (`9`)** | Shipped CLI binaries after Wave 3: `srxd`, `srx-proxy`, `srx-jail`, `srx-pty`, `srx-llm`, `srx-agent`, `srx-lint`, `srx`, and newly promoted `srx-oracle`. |
 | **`DSSE`** | Dead Simple Signing Envelope — JSON envelope that binds a base64 payload, predicate type, and Ed25519 signature (`audit.dsse.json`). |
 | **`JCS`** | JSON Canonicalization Scheme (RFC 8785) — deterministic JSON serialization used for policy hashing and config layer merging. |
@@ -89,7 +89,7 @@ Four gaps limit how fast an angel investor or Chief Information Security Officer
 ## Non-Goals
 
 * Do not duplicate drill logic across `crates/srx` and `crates/srx-xtask`. Keep one engine in `srx verify drill` and one thin wrapper in `cargo xtask bench proof`.
-* Do not add a 45th runtime crate, an 11th normative specification, a 10th CLI binary, or `ADR-0021`. Keep `38 + 3 + 0 + 3 = 44` crates unchanged.
+* Do not add a 45th runtime crate, an 11th normative specification, a 10th CLI binary, or `ADR-0021`. Keep `21 + 8 + 5 + 10 = 44` crates unchanged.
 * Do not add `srx-jail --allow-loopback-port <u16>` (cut: `JailPlan` is Linux-only and `A1b` tests blocking loopback, not allowlisting a port).
 * Do not build a streaming SSE, multi-encoding, or `gzip`/`br` rewriting HTTP proxy inside Wave 1.
 * Do not expose `--no-host-mdm` on the public `srx audit export` CLI, and do not invent a second `DSSE` predicate type.

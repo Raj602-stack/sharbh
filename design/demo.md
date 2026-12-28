@@ -20,7 +20,7 @@ Phases 3 through 6 expand that foundation across four sequential slices:
 * **Phase 5 (`Replay Studio v2`):** Replace raw text output on `/contain/replay/` with visual pass/fail layer cards. Embed one `Ed25519`-signed sample bundle and add a **Tamper 1 Byte** button under `connect-src 'none'`.
 * **Phase 6 (`srx demo --report` + Unified Funnel Bridge):** Emit a self-contained zero-JS HTML audit report from `srx demo`. Connect `/contain/`, `/contain/replay/`, `/showcase/`, and `/learn/play/` under the `90/10` Trika rule.
 
-All four phases add zero workspace crates (`38 + 3 + 0 + 3 = 44`), zero Cargo dependencies in `crates/srx` (`K-INV-15`), and `0 B` JS on core routes.
+All four phases add zero workspace crates (`21 + 8 + 5 + 10 = 44`), zero Cargo dependencies in `crates/srx` (`K-INV-15`), and `0 B` JS on core routes.
 
 ### Key Terms
 

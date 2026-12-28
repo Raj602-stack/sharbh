@@ -67,12 +67,12 @@ Sharbh keeps standalone repository tools outside the frozen `44`-crate runtime p
 
 | Release Window | Runtime Crates | Primary Scope |
 | :--- | :---: | :--- |
-| `v0.1.0` | `38` | Core kernel, proto, PTY, sandbox, TUI, Desktop UI, index, verify, oracle, and IDE |
-| `v0.2.0` | `3` | Bots, extended integrations, and desktop workflows |
-| `v0.3.0` | `0` | Origin-isolated web workspace and TV kiosk surfaces |
-| `v0.4.0` | `3` | Computer use, voice, and extended automation crates |
+| `v0.1.0` | `21` | `L0+L1` CLI/TUI core: kernel, proto, PTY, sandbox, TUI, verify, editor, and kit |
+| `v0.2.0` | `8` | Desktop, oracle, index, MCP, collab, debug, and dream |
+| `v0.3.0` | `5` | Mobile, relay, web, remote, and telemetry |
+| `v0.4.0` | `10` | Voice, webview, bots, computer use, WASM, cluster, and design |
 
-Standalone tooling crates (`srx-xtask`, `srx-docgen`, `srx-track`, `srx-flow`, `srx-research`, `srx-dossier`, `srx-site`) remain separate from this `38 + 3 + 0 + 3 = 44` count.
+Standalone tooling crates (`srx-xtask`, `srx-docgen`, `srx-track`, `srx-flow`, `srx-research`, `srx-dossier`, `srx-site`) remain separate from this `21 + 8 + 5 + 10 = 44` count.
 
 ## 6. Recommended Architect Drills
 

@@ -326,7 +326,7 @@ All changes run in phased order (Phase 0 -> Phase 1 in `sharbh` first, then Phas
 #### 1. `Cargo.toml` (Modify)
 
 * **Type / Scope:** Root workspace manifest.
-* **Proposed Changes:** Append `"crates/srx-flagship"` and `"crates/srx-flagship-sys"` to `[workspace].exclude`, keeping the `38 + 3 + 0 + 3 = 44` core runtime crate partition unchanged.
+* **Proposed Changes:** Append `"crates/srx-flagship"` and `"crates/srx-flagship-sys"` to `[workspace].exclude`, keeping the `21 + 8 + 5 + 10 = 44` core runtime crate partition unchanged.
 
 #### 2. `crates/srx-flagship/Cargo.toml` (Create)
 

@@ -8,7 +8,7 @@
 * **References:** [Core Principles](../principles/README.md) | [Feature Matrix](./matrix.md) | [Normative Specs](../specs/README.md) | [README](../README.md) | [Design Index](../dossiers/README.md) | [ADR Index](../adr/README.md) | [Iconography](../brand/ICONOGRAPHY.md) | [arXiv Research](../research/README.md)
 
 <!-- srx:sync:start:features_index_summary -->
-* **Version:** `0.0.1` | **Feature Docs:** 20 (`16` subsystem specs, `matrix.md`, `freeze.md`, `unified.md`, `wishlist.md`) | **Planned Crates:** `44` (`38 + 3 + 0 + 3 = 44`)
+* **Version:** `0.0.1` | **Feature Docs:** 20 (`16` subsystem specs, `matrix.md`, `freeze.md`, `unified.md`, `wishlist.md`) | **Planned Crates:** `44` (`21 + 8 + 5 + 10 = 44`)
 <!-- srx:sync:end:features_index_summary -->
 
 This folder defines every Sharbh product capability. Each specification maps user-facing features to pure-Rust binaries, frozen ADRs, security boundaries, and verification lanes.
@@ -33,7 +33,7 @@ This folder defines every Sharbh product capability. Each specification maps use
 | [vcs.md](./vcs.md) | `srx-vcs` | `ADR-0002` | Git 3.0 (`SHA-1`/`SHA-256`), `gix` reads, CoW worktrees, `HolisticCheckpoint`, and Refinery. |
 | [collaboration.md](./collaboration.md) | `srx-collab`, `srx-relay`, `srx-vcs` | `ADR-0002`, `ADR-0003`, `ADR-0016` | Zero-SaaS Git COBs, `iroh-blobs 0.105` + allowlisted `BEP 19` WebSeeds + opt-in `blob-bt` (`BEP 52`), `iroh 1.7` A/V, and `srx-relay`. |
 | [voice.md](./voice.md) | `srx-voice` (`v0.4.0`), `srx-onnx`, `srx-index` | `ADR-0003` | Local PTT (`Hold Fn`/`RightAlt`), `srx-vad`/`srx-speech`, `Parakeet`/`Kokoro`, `loqui-g2p`, `<150 ms` barge-in. |
-| [surfaces.md](./surfaces.md) | `srx`, `srx-tui`, `srx-ui`, `srx-mobile` (`v0.1.0`), `srx-webview` (`v0.2.0`), `srx-web` (`v0.3.0`), `srx-computer` (`v0.4.0`), `srx-kit` | `ADR-0001`, `ADR-0002`, `ADR-0004` | All six interfaces, `v0.1.0` 3-OS Desktop + Mobile/Relay, lazy `srx-webview`, `srx-computer` AX, and TV kiosk. |
+| [surfaces.md](./surfaces.md) | `srx`, `srx-tui`, `srx-ui` (`v0.2.0`), `srx-mobile` (`v0.3.0`), `srx-webview` (`v0.4.0`), `srx-web` (`v0.3.0`), `srx-computer` (`v0.4.0`), `srx-kit` | `ADR-0001`, `ADR-0002`, `ADR-0004` | All six interfaces, `v0.1.0` CLI/TUI, `v0.2.0` desktop, `v0.3.0` mobile/web/TV, lazy `srx-webview`, and `srx-computer` AX. |
 | [compute.md](./compute.md) | `srx-llm`, `srx-remote`, `srx-cluster`, `srx-telemetry` | `ADR-0006` | Local inference, routed multi-arch remote compute (SSH/cloud/pools), and K8s burst. |
 | [workloads.md](./workloads.md) | `srxd`, `srx-vcs`, `srx-sandbox`, `srx-oracle` | `ADR-0001`–`0007` | De-facto ADE host for complex, multi-agent software factories. |
 | [frontier.md](./frontier.md) | `srxd`, `srx-ui`, `srx-agent`, `srx-index`, `srx-llm`, `srx-kit` | `ADR-0001`–`0007` | Multi-surface variations, 10 frontier capabilities, and December 2026 tech baseline. |

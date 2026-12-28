@@ -5,7 +5,7 @@ id = "01a2982b-4dcf-7dd6-b5b2-20bdf17551c5"
 key = "t-crate-srx-design"
 kind = "task"
 title = "Implement srx-design overlays, workspace source-map inspect, and DOM scrubbing"
-status = "done"
+status = "backlog"
 priority = "p1"
 epic = "e-v02-browser-design"
 depends_on = ["t-crate-srx-webview"]
@@ -15,7 +15,7 @@ labels = ["v0.2.0", "design", "webview"]
 checkpoint = "2B"
 crates = ["srx-design", "srx-webview", "srx-editor"]
 freeze = ["FF-098"]
-milestone = "v0.2.0"
+milestone = "v0.4.0"
 spec = "specs/surfaces.md"
 ```
 
