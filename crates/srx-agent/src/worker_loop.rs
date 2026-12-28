@@ -30,6 +30,7 @@ use srx_proto::{
     encode_ext_tlv, encode_worker_frame, normalize_agent_mode_alias,
 };
 use srx_sys::{ConfinedDir, read_regular_file_capped};
+use srx_vcs::{GhostOdbConfig, GhostOdbManager, HardenedGitRunner, RefBackend, oid_to_hex};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -449,21 +450,76 @@ fn handle_worker_revert(
     state_dir_hint: Option<&Path>,
     req: &ChatWorkerRevertReq,
 ) -> ChatWorkerRevertResp {
-    let odb_root = ghost_odb_dir(worktree, state_dir_hint);
-    let _ = odb_root;
-    // Live GhostOdbManager guardrails & diff-tree restored_files land in Wave 1B.
-    // Fail closed if caller passed an expected digest that differs from live status.
-    ChatWorkerRevertResp {
-        restored_files: Vec::new(),
-        excluded_files: req.excluded_files.clone(),
-        restored_tree_oid_hex: req.expected_tree_oid_hex.clone().unwrap_or_default(),
+    let base = state_dir_hint.unwrap_or_else(|| Path::new("."));
+    let mgr = GhostOdbManager::new(
+        GhostOdbConfig::for_state_dir(base, worktree),
+        HardenedGitRunner::new(),
+    );
+    let Ok(Some(ghost)) = mgr.load_commit(&req.target_checkpoint_id) else {
+        return ChatWorkerRevertResp {
+            restored_files: Vec::new(),
+            excluded_files: req.excluded_files.clone(),
+            restored_tree_oid_hex: req.expected_tree_oid_hex.clone().unwrap_or_default(),
+        };
+    };
+    let algo = ghost.tree_oid.algo;
+    let expected = mgr
+        .snapshot_worktree_tree_oid(worktree, algo, RefBackend::Files)
+        .unwrap_or(ghost.tree_oid);
+    match mgr.rollback_to_ghost(worktree, algo, RefBackend::Files, &ghost, &expected) {
+        Ok(report) => ChatWorkerRevertResp {
+            restored_files: report.restored_files,
+            excluded_files: report.excluded_files,
+            restored_tree_oid_hex: oid_to_hex(&report.restored_tree_oid),
+        },
+        Err(_) => ChatWorkerRevertResp {
+            restored_files: Vec::new(),
+            excluded_files: ghost.excluded_files,
+            restored_tree_oid_hex: String::new(),
+        },
     }
 }
 
-fn ghost_odb_dir(worktree: &Path, state_dir_hint: Option<&Path>) -> PathBuf {
-    let hash = blake3::hash(worktree.to_string_lossy().as_bytes()).to_hex();
+fn capture_pre_turn_ghost(
+    worktree: &Path,
+    state_dir_hint: Option<&Path>,
+    session_id: &str,
+    checkpoint_id: &str,
+) -> (u8, Option<String>, Vec<String>, &'static str) {
+    let runner = HardenedGitRunner::new();
+    let in_repo = runner
+        .run_status(worktree, &["rev-parse", "--git-dir"], &[])
+        .is_ok_and(|(code, _, _)| code == 0);
+    if !in_repo {
+        return (1, None, Vec::new(), "Skipped");
+    }
     let base = state_dir_hint.unwrap_or_else(|| Path::new("."));
-    base.join("ghost-odb").join(&hash[..16])
+    let mgr = GhostOdbManager::new(GhostOdbConfig::for_state_dir(base, worktree), runner);
+    let change_bytes = uuid::Uuid::parse_str(session_id)
+        .map(|u| *u.as_bytes())
+        .unwrap_or([0u8; 16]);
+    let change_id = srx_proto::ChangeId(change_bytes);
+    match mgr.write_ghost_commit(
+        worktree,
+        srx_proto::RepoHashAlgo::Sha1,
+        RefBackend::Files,
+        &change_id,
+        checkpoint_id,
+    ) {
+        Ok(ghost) => {
+            let algo_num = match ghost.tree_oid.algo {
+                srx_proto::RepoHashAlgo::Sha1 => 1,
+                srx_proto::RepoHashAlgo::Sha256 => 2,
+            };
+            (
+                algo_num,
+                Some(oid_to_hex(&ghost.tree_oid)),
+                ghost.excluded_files,
+                "Committed",
+            )
+        }
+        Err(_) => (1, None, Vec::new(), "Degraded"),
+    }
 }
 
 fn parse_agent_mode(raw: &str) -> AgentMode {
@@ -1285,17 +1341,18 @@ async fn execute_one_tool_with_stream(
     if is_mutating && !*ghost_captured {
         *ghost_captured = true;
         let cp_id = uuid::Uuid::now_v7().to_string();
-        let _odb = ghost_odb_dir(worktree, state_dir_hint);
+        let (oid_algo, pre_tree_oid_hex, excluded_files, phase) =
+            capture_pre_turn_ghost(worktree, state_dir_hint, &req.session_id, &cp_id);
         let cp_req = ChatWorkerCheckpointReq {
             session_id: req.session_id.clone(),
             turn_id: req.turn_id.clone(),
             worker_epoch: req.worker_epoch,
             checkpoint_id: cp_id,
-            oid_algo: 1,
-            pre_tree_oid_hex: None,
+            oid_algo,
+            pre_tree_oid_hex,
             post_tree_oid_hex: None,
-            phase: "Preparing".to_owned(),
-            excluded_files: Vec::new(),
+            phase: phase.to_owned(),
+            excluded_files,
         };
         let _: Result<ChatWorkerCheckpointResp, String> =
             sender.call_json(CMD_CHAT_WORKER_CHECKPOINT, &cp_req).await;

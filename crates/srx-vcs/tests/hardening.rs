@@ -423,6 +423,7 @@ fn refinery_taste_blame_ghost_and_swimlane_hardening_guards() {
         phase: GhostPhase::Committed,
         created_ns: 1,
         updated_ns: 1,
+        excluded_files: Vec::new(),
     };
     let encoded = serde_json::to_vec(&vec![bad_entry]).unwrap_or_else(|e| panic!("encode: {e}"));
     fs::write(odb.join("ledger.json"), encoded).unwrap_or_else(|e| panic!("write ledger: {e}"));

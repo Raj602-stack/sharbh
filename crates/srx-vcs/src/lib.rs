@@ -37,7 +37,7 @@ pub use delta::{
 };
 pub use ghost::{
     GhostGcReport, GhostLedgerEntry, GhostOdbConfig, GhostOdbManager, GhostPhase,
-    GhostRollbackReport,
+    GhostRollbackReport, MAX_GHOST_UNTRACKED_FILE_BYTES, validate_ghost_worktree_root,
 };
 pub use git_writer::{HardenedGitWriter, clone_worktree_cow};
 #[cfg(feature = "gix-read")]

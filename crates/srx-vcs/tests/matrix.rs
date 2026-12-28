@@ -357,6 +357,7 @@ fn vcs_04_ghost_rollback_expected_tree_guard_and_startup_gc()
         phase: GhostPhase::Preparing,
         created_ns: 1,
         updated_ns: 1,
+        excluded_files: Vec::new(),
     })?;
     writer.record_ghost_phase_for_recovery(GhostLedgerEntry {
         checkpoint_id: "orphan-rb".to_owned(),
@@ -368,6 +369,7 @@ fn vcs_04_ghost_rollback_expected_tree_guard_and_startup_gc()
         phase: GhostPhase::RollingBack,
         created_ns: 2,
         updated_ns: 2,
+        excluded_files: Vec::new(),
     })?;
     fs::write(odb.path().join("tmp-idx-stray-1"), b"junk")?;
     let gc = writer.recover_ghost_odb_on_startup()?;
@@ -964,6 +966,7 @@ fn wave2_ghost_rollback_preserves_checkpoint_and_exact_gc() -> Result<(), Box<dy
         phase: GhostPhase::RollingBack,
         created_ns: 10,
         updated_ns: 10,
+        excluded_files: Vec::new(),
     })?;
     let gc = writer.recover_ghost_odb_on_startup()?;
     assert_eq!(gc.orphans_removed, 1);

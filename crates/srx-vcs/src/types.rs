@@ -83,6 +83,8 @@ pub struct GhostCommit {
     pub tree_oid: Oid,
     pub shadow_ref: String,
     pub created_ns: i64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub excluded_files: Vec<String>,
 }
 
 /// Lifecycle state for a `Refinery` merge-queue item or batch.

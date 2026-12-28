@@ -17,7 +17,49 @@ use std::sync::atomic::{AtomicU64, Ordering};
 const LEDGER_FILE: &str = "ledger.json";
 const MAX_LEDGER_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_LEDGER_ENTRIES: usize = 4_096;
+/// Maximum untracked regular file size staged into a `ghost-odb` snapshot (`2 MiB`).
+pub const MAX_GHOST_UNTRACKED_FILE_BYTES: u64 = 2 * 1024 * 1024;
+const STAGE_BATCH_SIZE: usize = 64;
 static TMP_INDEX_SEQ: AtomicU64 = AtomicU64::new(1);
+
+/// Rejects filesystem roots (`/`, Windows drive roots) and `$HOME` / `$USERPROFILE`.
+pub fn validate_ghost_worktree_root(worktree: &Path) -> Result<PathBuf, VcsError> {
+    if worktree.as_os_str().is_empty() {
+        return Err(VcsError::UnsafeConfigBlocked {
+            key: "ghost_odb.empty_worktree".to_owned(),
+        });
+    }
+    let canon = fs::canonicalize(worktree).unwrap_or_else(|_| worktree.to_path_buf());
+    if is_filesystem_root(&canon) || is_filesystem_root(worktree) {
+        return Err(VcsError::UnsafeConfigBlocked {
+            key: "ghost_odb.root_dir_refused".to_owned(),
+        });
+    }
+    for env_key in ["HOME", "USERPROFILE"] {
+        if let Some(home_raw) = std::env::var_os(env_key)
+            && !home_raw.is_empty()
+        {
+            let home_path = PathBuf::from(home_raw);
+            let home_canon = fs::canonicalize(&home_path).unwrap_or(home_path);
+            if canon == home_canon {
+                return Err(VcsError::UnsafeConfigBlocked {
+                    key: "ghost_odb.home_dir_refused".to_owned(),
+                });
+            }
+        }
+    }
+    Ok(canon)
+}
+
+fn is_filesystem_root(path: &Path) -> bool {
+    let mut comps = path.components();
+    matches!(comps.next(), Some(Component::RootDir)) && comps.next().is_none() || {
+        let mut cs = path.components();
+        matches!(cs.next(), Some(Component::Prefix(_)))
+            && matches!(cs.next(), Some(Component::RootDir) | None)
+            && cs.next().is_none()
+    }
+}
 
 fn validate_odb_root_path(path: &Path) -> Result<(), VcsError> {
     if path.as_os_str().is_empty()
@@ -109,6 +151,19 @@ impl GhostOdbConfig {
             repo_id,
         }
     }
+    /// Builds a `ghost-odb` config stored under `state_dir/ghost-odb/<blake3_16>`.
+    pub fn for_state_dir(state_dir: &Path, repo_root: &Path) -> Self {
+        let canon = fs::canonicalize(repo_root).unwrap_or_else(|_| repo_root.to_path_buf());
+        let hash = blake3::hash(canon.to_string_lossy().as_bytes());
+        let repo_id: String = hash.as_bytes()[..8]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        Self {
+            odb_root: state_dir.join("ghost-odb").join(&repo_id),
+            repo_id,
+        }
+    }
 }
 
 /// Durable journal record stored inside `ghost-odb/ledger.json`.
@@ -124,6 +179,8 @@ pub struct GhostLedgerEntry {
     pub phase: GhostPhase,
     pub created_ns: i64,
     pub updated_ns: i64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub excluded_files: Vec<String>,
 }
 
 /// Counters that `ghost-odb` garbage collection reports (`VCS-04`, `VCS-11`).
@@ -140,6 +197,9 @@ pub struct GhostRollbackReport {
     pub checkpoint_id: String,
     pub restored_tree_oid: Oid,
     pub verified_expected_tree_oid: Oid,
+    pub restored_files: Vec<String>,
+    pub excluded_files: Vec<String>,
+    pub pre_rollback_ref: Option<String>,
 }
 
 /// Manages an isolated bare `0700` `ghost-odb` store separate from main `.git`.
@@ -190,6 +250,27 @@ impl GhostOdbManager {
         Ok(())
     }
 
+    /// Loads one committed [`GhostCommit`] entry by `checkpoint_id` from `ledger.json`.
+    pub fn load_commit(&self, checkpoint_id: &str) -> Result<Option<GhostCommit>, VcsError> {
+        validate_single_segment(checkpoint_id, "checkpoint_id")?;
+        if !reject_if_symlink_or_nondir(&self.config.odb_root, "ghost-odb root")? {
+            return Ok(None);
+        }
+        let entries = self.read_ledger()?;
+        Ok(entries
+            .into_iter()
+            .find(|e| e.checkpoint_id == checkpoint_id && e.phase == GhostPhase::Committed)
+            .map(|e| GhostCommit {
+                change_id: e.change_id,
+                checkpoint_id: e.checkpoint_id,
+                base_oid: e.base_oid,
+                tree_oid: e.tree_oid,
+                shadow_ref: e.shadow_ref,
+                created_ns: e.created_ns,
+                excluded_files: e.excluded_files,
+            }))
+    }
+
     /// Captures dirty and untracked worktree files into isolated `ghost-odb` only (`VCS-11`).
     pub fn write_ghost_commit(
         &self,
@@ -199,6 +280,7 @@ impl GhostOdbManager {
         change_id: &ChangeId,
         checkpoint_id: &str,
     ) -> Result<GhostCommit, VcsError> {
+        let _ = validate_ghost_worktree_root(worktree)?;
         validate_single_segment(checkpoint_id, "checkpoint_id")?;
         self.ensure_initialized(algo, ref_backend)?;
         let _ledger_lock = self.acquire_lock("ledger.lock", checkpoint_id)?;
@@ -219,6 +301,7 @@ impl GhostOdbManager {
             phase: GhostPhase::Preparing,
             created_ns: now_ns,
             updated_ns: now_ns,
+            excluded_files: Vec::new(),
         })?;
 
         let tmp_idx = self.alloc_tmp_index(checkpoint_id);
@@ -242,7 +325,8 @@ impl GhostOdbManager {
                 let base_hex = oid_to_hex(&base_oid);
                 let _ = self.runner.run(worktree, &["read-tree", &base_hex], &env)?;
             }
-            let _ = self.runner.run(worktree, &["add", "-A", "--", "."], &env)?;
+            let excluded_files =
+                stage_worktree_respecting_gitignore_and_cap(&self.runner, worktree, &env)?;
             let tree_hex = self.runner.run_utf8(worktree, &["write-tree"], &env)?;
             let tree_oid = parse_oid_hex(&tree_hex)?;
             validate_canonical_oid(&tree_oid)?;
@@ -277,10 +361,10 @@ impl GhostOdbManager {
                 .runner
                 .run(worktree, &["update-ref", &shadow_ref, &commit_hex], &env)?;
 
-            Ok((tree_oid, commit_oid))
+            Ok((tree_oid, commit_oid, excluded_files))
         })();
         let _ = fs::remove_file(&tmp_idx);
-        let (tree_oid, commit_oid) = res?;
+        let (tree_oid, commit_oid, excluded_files) = res?;
 
         let done_ns = SystemClock.now_ns();
         self.upsert_ledger_entry_locked(GhostLedgerEntry {
@@ -293,6 +377,7 @@ impl GhostOdbManager {
             phase: GhostPhase::Committed,
             created_ns: now_ns,
             updated_ns: done_ns,
+            excluded_files: excluded_files.clone(),
         })?;
 
         Ok(GhostCommit {
@@ -302,6 +387,7 @@ impl GhostOdbManager {
             tree_oid,
             shadow_ref,
             created_ns: now_ns,
+            excluded_files,
         })
     }
 
@@ -312,6 +398,7 @@ impl GhostOdbManager {
         algo: RepoHashAlgo,
         ref_backend: RefBackend,
     ) -> Result<Oid, VcsError> {
+        let _ = validate_ghost_worktree_root(worktree)?;
         self.ensure_initialized(algo, ref_backend)?;
         let (base_oid, unborn) = resolve_worktree_head(&self.runner, worktree, algo)?;
         let main_objects = resolve_main_objects_dir(&self.runner, worktree)?;
@@ -331,7 +418,7 @@ impl GhostOdbManager {
                 let base_hex = oid_to_hex(&base_oid);
                 let _ = self.runner.run(worktree, &["read-tree", &base_hex], &env)?;
             }
-            let _ = self.runner.run(worktree, &["add", "-A", "--", "."], &env)?;
+            let _ = stage_worktree_respecting_gitignore_and_cap(&self.runner, worktree, &env)?;
             let tree_hex = self.runner.run_utf8(worktree, &["write-tree"], &env)?;
             let oid = parse_oid_hex(&tree_hex)?;
             validate_canonical_oid(&oid)?;
@@ -356,6 +443,7 @@ impl GhostOdbManager {
         ghost: &GhostCommit,
         expected_tree_oid: &Oid,
     ) -> Result<GhostRollbackReport, VcsError> {
+        let _ = validate_ghost_worktree_root(worktree)?;
         validate_ghost_ref(ghost)?;
         validate_canonical_oid(&ghost.base_oid)?;
         validate_canonical_oid(&ghost.tree_oid)?;
@@ -418,6 +506,52 @@ impl GhostOdbManager {
                 ref_name: format!("ghost-tree-mismatch:{}", ghost.checkpoint_id),
             });
         }
+        let actual_tree_hex = oid_to_hex(&actual_tree);
+
+        // Save a pre-rollback safety commit in ghost-odb before touching the worktree.
+        let safety_ref = format!("refs/sharbh/pre-rollback/{}", ghost.checkpoint_id);
+        let safety_env = [
+            ("GIT_ALTERNATE_OBJECT_DIRECTORIES", alt_str.as_str()),
+            ("GIT_AUTHOR_NAME", "Sharbh"),
+            ("GIT_AUTHOR_EMAIL", "ghost@sharbh.local"),
+            ("GIT_COMMITTER_NAME", "Sharbh"),
+            ("GIT_COMMITTER_EMAIL", "ghost@sharbh.local"),
+        ];
+        let safety_commit_hex = self.runner.run_utf8(
+            &self.config.odb_root,
+            &[
+                "commit-tree",
+                &actual_tree_hex,
+                "-m",
+                &format!("sharbh pre-rollback safety {}", ghost.checkpoint_id),
+            ],
+            &safety_env,
+        )?;
+        let _ = self.runner.run(
+            &self.config.odb_root,
+            &["update-ref", &safety_ref, &safety_commit_hex],
+            &safety_env,
+        )?;
+
+        // Compute exact restored file list via diff-tree before resetting disk.
+        let diff_out = self.runner.run_utf8(
+            &self.config.odb_root,
+            &[
+                "diff-tree",
+                "--no-commit-id",
+                "--name-only",
+                "-r",
+                &actual_tree_hex,
+                &ghost_tree_hex,
+            ],
+            &[("GIT_ALTERNATE_OBJECT_DIRECTORIES", alt_str.as_str())],
+        )?;
+        let restored_files: Vec<String> = diff_out
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(str::to_owned)
+            .collect();
 
         // Write rollback intent under a separate journal record so Committed checkpoints stay intact.
         let rb_seq = TMP_INDEX_SEQ.fetch_add(1, Ordering::Relaxed);
@@ -433,9 +567,23 @@ impl GhostOdbManager {
             phase: GhostPhase::RollingBack,
             created_ns: now_ns,
             updated_ns: now_ns,
+            excluded_files: Vec::new(),
         })?;
 
-        let exclude_args = read_info_exclude_patterns(worktree);
+        let mut exclude_args = read_info_exclude_patterns(worktree);
+        let mut excluded_files = ghost.excluded_files.clone();
+        for p in list_oversized_untracked_files(&self.runner, worktree) {
+            if !excluded_files.contains(&p) {
+                excluded_files.push(p);
+            }
+        }
+        excluded_files.sort();
+        for p in &excluded_files {
+            if !exclude_args.contains(p) {
+                exclude_args.push(p.clone());
+            }
+        }
+
         let tmp_idx = self.alloc_tmp_index("rollback");
         let res = (|| {
             let odb_str = self.config.odb_root.to_string_lossy().into_owned();
@@ -470,6 +618,9 @@ impl GhostOdbManager {
             checkpoint_id: ghost.checkpoint_id.clone(),
             restored_tree_oid: ghost.tree_oid,
             verified_expected_tree_oid: *expected_tree_oid,
+            restored_files,
+            excluded_files,
+            pre_rollback_ref: Some(safety_ref),
         })
     }
 
@@ -865,6 +1016,80 @@ fn validate_ghost_ref(ghost: &GhostCommit) -> Result<(), VcsError> {
         return Err(VcsError::Io("ghost shadow_ref mismatch".to_owned()));
     }
     Ok(())
+}
+
+fn list_oversized_untracked_files(runner: &HardenedGitRunner, worktree: &Path) -> Vec<String> {
+    let Ok((code, stdout, _)) = runner.run_status(
+        worktree,
+        &["ls-files", "--others", "--exclude-standard", "-z"],
+        &[],
+    ) else {
+        return Vec::new();
+    };
+    if code != 0 {
+        return Vec::new();
+    }
+    let mut excluded = Vec::new();
+    for raw in stdout.split(|&b| b == 0) {
+        if raw.is_empty() {
+            continue;
+        }
+        let Ok(rel) = std::str::from_utf8(raw) else {
+            continue;
+        };
+        if let Ok(meta) = fs::symlink_metadata(worktree.join(rel))
+            && meta.file_type().is_file()
+            && meta.len() > MAX_GHOST_UNTRACKED_FILE_BYTES
+        {
+            excluded.push(rel.to_owned());
+        }
+    }
+    excluded.sort();
+    excluded
+}
+
+fn stage_worktree_respecting_gitignore_and_cap(
+    runner: &HardenedGitRunner,
+    worktree: &Path,
+    env: &[(&str, &str)],
+) -> Result<Vec<String>, VcsError> {
+    let _ = runner.run(worktree, &["add", "-u", "--", "."], env)?;
+    let (code, stdout, _) = runner.run_status(
+        worktree,
+        &["ls-files", "--others", "--exclude-standard", "-z"],
+        &[],
+    )?;
+    if code != 0 {
+        return Ok(Vec::new());
+    }
+    let mut stage_paths: Vec<String> = Vec::new();
+    let mut excluded_files: Vec<String> = Vec::new();
+    for raw in stdout.split(|&b| b == 0) {
+        if raw.is_empty() {
+            continue;
+        }
+        let Ok(rel) = std::str::from_utf8(raw) else {
+            continue;
+        };
+        let meta = match fs::symlink_metadata(worktree.join(rel)) {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        if meta.file_type().is_file() && meta.len() > MAX_GHOST_UNTRACKED_FILE_BYTES {
+            excluded_files.push(rel.to_owned());
+            continue;
+        }
+        stage_paths.push(rel.to_owned());
+    }
+    for chunk in stage_paths.chunks(STAGE_BATCH_SIZE) {
+        let mut args = vec!["add", "--"];
+        for p in chunk {
+            args.push(p.as_str());
+        }
+        let _ = runner.run(worktree, &args, env)?;
+    }
+    excluded_files.sort();
+    Ok(excluded_files)
 }
 
 fn change_id_hex(id: &ChangeId) -> String {
