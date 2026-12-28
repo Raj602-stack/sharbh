@@ -9983,6 +9983,7 @@ name = "srx-agent"
 version = "0.0.1"
 dependencies = [
  "async-trait",
+ "blake3",
  "libc",
  "postcard",
  "proptest",
@@ -9993,10 +9994,13 @@ dependencies = [
  "srx-kernel",
  "srx-policy",
  "srx-proto",
+ "srx-sandbox-sys",
  "srx-sys",
+ "srx-vcs",
  "subtle",
  "thiserror 2.0.21",
  "tokio",
+ "uuid",
 ]
 
 [[package]]
