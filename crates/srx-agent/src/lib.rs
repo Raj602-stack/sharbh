@@ -3,6 +3,7 @@
 
 //! Event-sourced pure-Rust agent loop, CAS checkpoints, hash-anchored edits, and taint lanes.
 
+pub mod acp_client;
 pub mod cas;
 pub mod codemode;
 pub mod contract;

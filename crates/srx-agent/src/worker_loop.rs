@@ -927,6 +927,125 @@ async fn run_one_turn(
 
     let tools_val: serde_json::Value =
         serde_json::from_str(&zone0_tools_json()).unwrap_or_else(|_| serde_json::json!([]));
+    if let Some(acp_cli) = req
+        .backend_id
+        .as_deref()
+        .and_then(crate::acp_client::AcpCliKind::from_name)
+    {
+        let cp_id = uuid::Uuid::now_v7().to_string();
+        let (oid_algo, pre_tree_oid_hex, excluded_files, phase) = capture_pre_turn_ghost(
+            &worktree,
+            state_dir_hint.as_deref(),
+            &req.session_id,
+            &cp_id,
+        );
+        let cp_req = ChatWorkerCheckpointReq {
+            session_id: req.session_id.clone(),
+            turn_id: req.turn_id.clone(),
+            worker_epoch: req.worker_epoch,
+            checkpoint_id: cp_id,
+            oid_algo,
+            pre_tree_oid_hex,
+            post_tree_oid_hex: None,
+            phase: phase.to_owned(),
+            excluded_files,
+        };
+        let _: Result<ChatWorkerCheckpointResp, String> =
+            sender.call_json(CMD_CHAT_WORKER_CHECKPOINT, &cp_req).await;
+
+        let acp_pool = crate::acp_client::AcpConcurrencyPool::default();
+        let sender_ev = sender.clone();
+        let sid_ev = req.session_id.clone();
+        let tid_ev = req.turn_id.clone();
+        let ep_ev = req.worker_epoch;
+        let sender_perm = sender.clone();
+        let sid_perm = req.session_id.clone();
+        let tid_perm = req.turn_id.clone();
+        let ep_perm = req.worker_epoch;
+        let approvals_perm = Arc::clone(&approvals);
+        let acp_res = crate::acp_client::run_confined_acp_turn(
+            &acp_pool,
+            acp_cli,
+            &worktree,
+            &req.turn_id,
+            &req.prompt,
+            &cancel,
+            move |ev| {
+                let s = sender_ev.clone();
+                let sid = sid_ev.clone();
+                let tid = tid_ev.clone();
+                async move {
+                    s.emit_event(&sid, &tid, ep_ev, ev).await;
+                }
+            },
+            move |perm| {
+                let s = sender_perm.clone();
+                let sid = sid_perm.clone();
+                let tid = tid_perm.clone();
+                let appr_map = Arc::clone(&approvals_perm);
+                async move {
+                    let approval_id = uuid::Uuid::now_v7().to_string();
+                    let (tx, rx) = oneshot::channel();
+                    if let Ok(mut map) = appr_map.lock() {
+                        map.insert(approval_id.clone(), tx);
+                    }
+                    s.emit_event(
+                        &sid,
+                        &tid,
+                        ep_perm,
+                        ChatStreamEventKind::ApprovalRequired {
+                            approval_id,
+                            turn_id: tid.clone(),
+                            tool_call_id: perm.tool_call_id,
+                            tool_name: perm.tool_name,
+                            summary: perm.summary,
+                            payload_blake3: perm.payload_blake3.clone(),
+                            action_risk: "Tier3".to_owned(),
+                        },
+                    )
+                    .await;
+                    match tokio::time::timeout(Duration::from_secs(900), rx).await {
+                        Ok(Ok(dec)) => dec.allow && dec.payload_blake3 == perm.payload_blake3,
+                        _ => false,
+                    }
+                }
+            },
+        )
+        .await;
+        match acp_res {
+            Ok(()) => {
+                sender
+                    .emit_event(
+                        &req.session_id,
+                        &req.turn_id,
+                        req.worker_epoch,
+                        ChatStreamEventKind::TurnCompleted {
+                            turn_id: req.turn_id.clone(),
+                            session_id: req.session_id.clone(),
+                            turn_index: req.turn_index,
+                            model_id,
+                        },
+                    )
+                    .await;
+            }
+            Err((code, detail)) => {
+                sender
+                    .emit_event(
+                        &req.session_id,
+                        &req.turn_id,
+                        req.worker_epoch,
+                        ChatStreamEventKind::TurnFailed {
+                            turn_id: req.turn_id.clone(),
+                            code,
+                            detail,
+                        },
+                    )
+                    .await;
+            }
+        }
+        return;
+    }
+
     let mut cfg = parse_backend_target(&req);
 
     for _round in 0..MAX_TOOL_ROUNDS {
