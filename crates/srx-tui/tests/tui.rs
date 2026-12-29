@@ -426,7 +426,7 @@ fn report_composer_slash_commands_leader_hud_and_offline_export() {
     let matcher = LinearSecretMatcher::new();
     let mut app = TuiApp::new();
 
-    // Leader HUD navigation: SPC h r opens /report, SPC w m toggles mini, SPC u t cycles theme.
+    // Leader HUD: Ctrl+K then h r opens /report, w m toggles mini, u t cycles theme.
     app.open_leader();
     assert!(app.leader_hud.active);
     let root_backend = TestBackend::new(120, 40);
@@ -438,7 +438,7 @@ fn report_composer_slash_commands_leader_hud_and_offline_export() {
         Ok(_) => {}
         Err(e) => match e {},
     }
-    assert!(buffer_text(&term).contains("Leader (SPC / Ctrl+K)"));
+    assert!(buffer_text(&term).contains("Leader (Ctrl+K)"));
 
     app.handle_leader_key('h', ctx.clone());
     assert_eq!(app.leader_hud.group, srx_tui::LeaderGroup::Help);
