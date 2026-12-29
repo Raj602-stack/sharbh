@@ -1101,7 +1101,7 @@ pub fn handle_key_event(
                     .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
                 let _ = app.editor.pending_chord.feed("Ctrl+K", now_ms, true);
                 app.editor.status_message =
-                    "Chord: Ctrl+K — D skip, U upper, L lower, K del EOL, Backspace del BOL."
+                    "Chord: Ctrl+K — D skip, U upper, L lower, K del EOL, Backspace del BOL, V paste history."
                         .to_owned();
                 return TuiLoopAction::Continue;
             }

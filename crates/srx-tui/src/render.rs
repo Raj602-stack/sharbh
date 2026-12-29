@@ -2321,12 +2321,13 @@ fn render_leader_hud(frame: &mut Frame<'_>, area: Rect, app: &TuiApp) {
     frame.render_widget(Clear, popup);
     let (title, entries): (&str, &[(&str, &str)]) = match app.leader_hud.group {
         LeaderGroup::Root => (
-            "Leader (SPC / Ctrl+K)",
+            "Leader (Ctrl+K)",
             &[
                 ("h", "Help / Report"),
                 ("u", "UI / Theme"),
                 ("w", "Window / Mini"),
                 ("a", "Agent / Sessions"),
+                ("p", "Plan: DAG / Kanban"),
                 ("Esc", "Cancel"),
             ],
         ),
@@ -3750,7 +3751,8 @@ mod plugin_render_tests {
             .map(|c| c.symbol())
             .collect::<Vec<_>>()
             .join("");
-        assert!(rendered.contains("Leader (SPC / Ctrl+K)"));
+        assert!(rendered.contains("Leader (Ctrl+K)"));
+        assert!(rendered.contains("Plan: DAG / Kanban"));
         assert!(rendered.contains("[>] h"));
         assert!(rendered.contains("Help / Report"));
         assert!(rendered.contains("Esc"));

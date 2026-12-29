@@ -274,7 +274,7 @@ pub const fn composer_newline_hint(kkp_enabled: bool) -> &'static str {
     }
 }
 
-/// Active rendering mode inside `TuiPane::DagPlan` (`FF-129`, toggled with `F6` / `SPC p`).
+/// Active rendering mode inside `TuiPane::DagPlan` (`FF-129`, toggled with `Ctrl+K p`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum PlanViewMode {
     #[default]
@@ -282,7 +282,7 @@ pub enum PlanViewMode {
     Kanban,
 }
 
-/// Active mnemonic group in the `<leader>` (`SPC` / `Ctrl+K`) HUD (`FF-064`).
+/// Active mnemonic group in the `<leader>` (`Ctrl+K`) HUD (`FF-064`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LeaderGroup {
     #[default]
@@ -1968,7 +1968,7 @@ impl TuiApp {
         self.layout_mode
     }
 
-    /// Toggles `TuiPane::DagPlan` between DAG tree and 4-column Kanban (`F6` / `SPC p`, `FF-129`).
+    /// Toggles `TuiPane::DagPlan` between DAG tree and 4-column Kanban (`Ctrl+K p`, `FF-129`).
     pub fn toggle_plan_view_mode(&mut self) -> PlanViewMode {
         self.plan_view_mode = match self.plan_view_mode {
             PlanViewMode::DagTree => PlanViewMode::Kanban,
