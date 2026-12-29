@@ -1607,6 +1607,7 @@ fn get_or_load_headings<'a>(
         let Ok(text) = crate::read_regular_utf8_capped(path, crate::MAX_DOC_FILE_BYTES) else {
             return slugs;
         };
+        let mut seen = HashMap::new();
         let mut in_fence = false;
         let mut fence_marker = String::new();
         for line in text.lines() {
@@ -1616,10 +1617,7 @@ fn get_or_load_headings<'a>(
             let trimmed = line.trim();
             if trimmed.starts_with('#') {
                 let heading = trimmed.trim_start_matches('#').trim();
-                let s = slugify(heading);
-                if !s.is_empty() {
-                    slugs.insert(s);
-                }
+                insert_heading_slug(slugify(heading), &mut seen, &mut slugs);
             }
             for tag in ["<h1", "<h2", "<h3", "<h4"] {
                 if let Some(pos) = trimmed.find(tag)
@@ -1629,15 +1627,31 @@ fn get_or_load_headings<'a>(
                     let close = format!("</{}", &tag[1..]);
                     if let Some(end) = trimmed[inner_start..].find(&close) {
                         let s = slugify(&trimmed[inner_start..inner_start + end]);
-                        if !s.is_empty() {
-                            slugs.insert(s);
-                        }
+                        insert_heading_slug(s, &mut seen, &mut slugs);
                     }
                 }
             }
         }
         slugs
     })
+}
+
+/// Records `slug`, adding GitHub's `-1`, `-2`, ... suffix when a heading slug repeats.
+fn insert_heading_slug(
+    slug: String,
+    seen: &mut HashMap<String, usize>,
+    slugs: &mut HashSet<String>,
+) {
+    if slug.is_empty() {
+        return;
+    }
+    let count = seen.entry(slug.clone()).or_insert(0);
+    if *count == 0 {
+        slugs.insert(slug);
+    } else {
+        slugs.insert(format!("{slug}-{count}"));
+    }
+    *count += 1;
 }
 
 pub fn slugify(heading: &str) -> String {
@@ -2332,5 +2346,30 @@ mod tests {
             &mut out,
         );
         assert_eq!(out.len(), 1);
+    }
+
+    #[test]
+    fn repeated_headings_get_github_numeric_suffixes() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let dir =
+            std::env::temp_dir().join(format!("srx-docgen-dup-{}-{stamp}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        if let Err(e) = fs::create_dir_all(&dir) {
+            panic!("mkdir failed: {e}");
+        }
+        let doc = dir.join("doc.md");
+        if let Err(e) = fs::write(&doc, "## Overview\n## Overview\n## Overview\n") {
+            panic!("write failed: {e}");
+        }
+
+        let mut cache = HashMap::new();
+        let slugs = get_or_load_headings(&doc, &mut cache);
+        assert!(slugs.contains("overview"));
+        assert!(slugs.contains("overview-1"));
+        assert!(slugs.contains("overview-2"));
+        assert!(!slugs.contains("overview-3"));
+        let _ = fs::remove_dir_all(&dir);
     }
 }
