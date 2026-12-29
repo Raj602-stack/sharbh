@@ -1078,6 +1078,19 @@ fn is_valid_semver(version: &str) -> bool {
     true
 }
 
+/// Returns the string value of a TOML `version = ...` right-hand side, ignoring a trailing
+/// `# comment`, or `None` for an inline table such as `{ workspace = true }`.
+fn toml_version_value(rhs: &str) -> Option<&str> {
+    let rhs = rhs.trim();
+    if rhs.starts_with('{') {
+        return None;
+    }
+    if let Some(rest) = rhs.strip_prefix('"') {
+        return rest.find('"').map(|end| &rest[..end]);
+    }
+    Some(rhs.split('#').next().unwrap_or(rhs).trim())
+}
+
 fn check_crate_versions(root: &Path, version: &str, out: &mut Vec<Violation>) -> io::Result<()> {
     let root_manifest = root.join("Cargo.toml");
     let root_manifest_present = match fs::symlink_metadata(&root_manifest) {
@@ -1098,7 +1111,9 @@ fn check_crate_versions(root: &Path, version: &str, out: &mut Vec<Violation>) ->
                 && let Some((k, rhs)) = trimmed.split_once('=')
                 && k.trim() == "version"
             {
-                let found = rhs.trim().trim_matches('"');
+                let Some(found) = toml_version_value(rhs) else {
+                    continue;
+                };
                 if found != version {
                     out.push(Violation::error(
                         "Cargo.toml".to_owned(),
@@ -1174,7 +1189,10 @@ fn check_crate_versions(root: &Path, version: &str, out: &mut Vec<Violation>) ->
             if let Some((_, rhs)) = trimmed.split_once('=')
                 && trimmed.split('=').next().map(str::trim) == Some("version")
             {
-                let found = rhs.trim().trim_matches('"');
+                // `version = { workspace = true }` inherits like `version.workspace = true`.
+                let Some(found) = toml_version_value(rhs) else {
+                    break;
+                };
                 if found != version {
                     out.push(Violation::error(
                         rel.clone(),
@@ -2259,6 +2277,44 @@ mod tests {
                 .iter()
                 .all(|v| v.code == "PITCH_SOLICITATION_TERM")
         );
+    }
+
+    #[test]
+    fn crate_version_check_accepts_inherited_table_and_trailing_comment() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let dir =
+            std::env::temp_dir().join(format!("srx-docgen-ver-{}-{stamp}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let manifests = [
+            ("inherit", "version = { workspace = true }"),
+            ("comment", "version = \"0.0.1\" # keep in sync"),
+            ("dotted", "version.workspace = true"),
+            ("drift", "version = \"0.0.2\""),
+        ];
+        for (name, version_line) in manifests {
+            let body = format!("[package]\nname = \"{name}\"\n{version_line}\n");
+            let crate_dir = dir.join("crates").join(name);
+            if let Err(e) = fs::create_dir_all(&crate_dir) {
+                panic!("mkdir failed: {e}");
+            }
+            if let Err(e) = fs::write(crate_dir.join("Cargo.toml"), body) {
+                panic!("write failed: {e}");
+            }
+        }
+
+        let mut out = Vec::new();
+        if let Err(e) = check_crate_versions(&dir, "0.0.1", &mut out) {
+            panic!("check failed: {e}");
+        }
+        let drift: Vec<&str> = out
+            .iter()
+            .filter(|v| v.code == "CRATE_VERSION_DRIFT")
+            .map(|v| v.file.as_str())
+            .collect();
+        assert_eq!(drift, ["crates/drift/Cargo.toml"]);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
