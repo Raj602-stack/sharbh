@@ -1344,7 +1344,7 @@ fn render_diff(frame: &mut Frame<'_>, area: Rect, app: &TuiApp, padding: Padding
         .add_modifier(Modifier::BOLD);
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
-                format!("UndoToast ({} ms): press u to restore", toast.ttl_ms),
+                format!("UndoToast ({} ms): run /diff-undo to restore", toast.ttl_ms),
                 toast_style,
             ))),
             chunks[1],
@@ -2870,7 +2870,7 @@ pub fn render_ptc_trace_lines(app: &TuiApp) -> Vec<Line<'static>> {
     }
     if let Some(action) = vm.rollback_action.as_ref() {
         lines.push(Line::from(format!(
-            "UndoToast ({} ms): {} (press u to restore)",
+            "UndoToast ({} ms): {} (run /ptc undo to restore)",
             action.ttl_ms,
             app.scrub_text(&action.label),
         )));
@@ -3511,6 +3511,8 @@ mod plugin_render_tests {
         assert!(text.contains("Alt+A"));
         assert!(text.contains("Shift+Esc"));
         assert!(text.contains("UndoToast"));
+        assert!(text.contains("run /ptc undo to restore"));
+        assert!(!text.contains("press u"));
     }
 
     #[test]
