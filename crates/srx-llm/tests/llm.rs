@@ -338,6 +338,16 @@ fn v_llm_07_08_grammar_and_airgap_gate() {
         Err(LlmError::GrammarRejected)
     ));
 
+    // JSON Schema treats 1.0 and 2e3 as integers; 1.5 stays rejected.
+    let int_schema = GrammarConstraint::JsonSchema(r#"{"type":"integer"}"#.to_owned());
+    assert!(GrammarValidator::validate(&int_schema, "1").is_ok());
+    assert!(GrammarValidator::validate(&int_schema, "1.0").is_ok());
+    assert!(GrammarValidator::validate(&int_schema, "2e3").is_ok());
+    assert!(matches!(
+        GrammarValidator::validate(&int_schema, "1.5"),
+        Err(LlmError::GrammarRejected)
+    ));
+
     let catalog = StaticModelCatalog::new();
     assert_eq!(catalog.provider_count(), 42);
     assert_eq!(catalog.context_window("claude-sonnet-4"), Some(200_000));

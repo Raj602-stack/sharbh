@@ -125,7 +125,12 @@ fn validate_json_schema(schema: &Value, value: &Value, depth: usize) -> Result<(
             "array" => value.is_array(),
             "string" => value.is_string(),
             "number" => value.is_number(),
-            "integer" => value.is_i64() || value.is_u64(),
+            // JSON Schema defines integer as any number with a zero fractional part.
+            "integer" => {
+                value.is_i64()
+                    || value.is_u64()
+                    || value.as_f64().is_some_and(|f| f.is_finite() && f.fract() == 0.0)
+            }
             "boolean" => value.is_boolean(),
             "null" => value.is_null(),
             _ => false,
