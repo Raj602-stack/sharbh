@@ -3860,12 +3860,32 @@ fn count_changelog_fragments(repo_root: &Path) -> usize {
 
 fn is_valid_iso_date(date: &str) -> bool {
     let b = date.as_bytes();
-    b.len() == 10
+    let shape_ok = b.len() == 10
         && b[4] == b'-'
         && b[7] == b'-'
         && [0, 1, 2, 3, 5, 6, 8, 9]
             .iter()
-            .all(|&idx| b[idx].is_ascii_digit())
+            .all(|&idx| b[idx].is_ascii_digit());
+    if !shape_ok {
+        return false;
+    }
+    // The shape check makes every byte ASCII, so these slices are on char boundaries.
+    let (Ok(year), Ok(month), Ok(day)) = (
+        date[0..4].parse::<u32>(),
+        date[5..7].parse::<u32>(),
+        date[8..10].parse::<u32>(),
+    ) else {
+        return false;
+    };
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let days_in_month = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=days_in_month).contains(&day)
 }
 
 /// Howard Hinnant's civil-from-days algorithm (UTC YYYY-MM-DD, zero external deps).
@@ -3890,6 +3910,21 @@ fn utc_date_today() -> String {
 #[cfg(test)]
 mod attack_proof_tests {
     use super::*;
+
+    #[test]
+    fn iso_date_rejects_impossible_months_and_days() {
+        assert!(is_valid_iso_date("2026-12-29"));
+        assert!(is_valid_iso_date("2028-02-29"));
+        assert!(is_valid_iso_date("2000-02-29"));
+        assert!(!is_valid_iso_date("2026-02-29"));
+        assert!(!is_valid_iso_date("1900-02-29"));
+        assert!(!is_valid_iso_date("2026-02-30"));
+        assert!(!is_valid_iso_date("2026-04-31"));
+        assert!(!is_valid_iso_date("2026-13-45"));
+        assert!(!is_valid_iso_date("2026-00-10"));
+        assert!(!is_valid_iso_date("2026-01-00"));
+        assert!(!is_valid_iso_date("2026/01/01"));
+    }
 
     fn sample_receipt(version: &str, triple: &str, passed: bool, leaked: u64, dur: &str) -> String {
         let hex = "ab".repeat(32);
