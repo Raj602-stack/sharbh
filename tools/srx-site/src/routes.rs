@@ -848,20 +848,20 @@ fn page_shell_with_meta(
         format!(
             "<footer class=\"site-footer\">\
 <div class=\"footer-cols\">\
-<div class=\"footer-col\"><h4>Platform</h4><ul>\
+<div class=\"footer-col\"><h2>Platform</h2><ul>\
 <li><a href=\"{}\">Overview</a></li>\
 <li><a href=\"{}\">Docs Hub</a></li>\
 <li><a href=\"{footer_tools}\">Tool Explorer</a></li>\
 <li><a href=\"{footer_matrix}\">Cross-ADE Matrix</a></li>\
 </ul></div>\
-<div class=\"footer-col\"><h4>Specifications</h4><ul>\
+<div class=\"footer-col\"><h2>Specifications</h2><ul>\
 <li><a href=\"{}\">Crate Specs</a></li>\
 <li><a href=\"{}\">Accepted ADRs</a></li>\
 <li><a href=\"{}\">Feature Specs</a></li>\
 <li><a href=\"{}\">Research Briefs</a></li>\
 <li><a href=\"{}\">AGENTS.md</a></li>\
 </ul></div>\
-<div class=\"footer-col\"><h4>Explore</h4><ul>\
+<div class=\"footer-col\"><h2>Explore</h2><ul>\
 <li><a href=\"{footer_contain}\">Attack vs. Contain</a></li>\
 {footer_replay_li}\
 {footer_studio_li}\
@@ -872,7 +872,7 @@ fn page_shell_with_meta(
 <li><a href=\"{footer_brand}\">Brand &amp; Tokens</a></li>\
 <li><a href=\"{footer_downloads}\">Downloads</a></li>\
 </ul></div>\
-<div class=\"footer-col\"><h4>Tantrh</h4><ul>\
+<div class=\"footer-col\"><h2>Tantrh</h2><ul>\
 <li><a href=\"https://tantrh.com/\" rel=\"noopener noreferrer\">Built by Tantrh</a></li>\
 <li><a href=\"https://tantrh.com/security/\" rel=\"noopener noreferrer\">Security &amp; Trust</a></li>\
 {footer_labs_li}\

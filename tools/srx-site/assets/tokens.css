@@ -1708,7 +1708,7 @@ table code { overflow-wrap: normal; white-space: nowrap; }
 .footer-cols { display: grid; gap: var(--srx-sp-5); grid-template-columns: 1fr; max-width: 1280px; margin: 0 auto var(--srx-sp-5); padding-inline: var(--srx-container-px); }
 @media (min-width: 480px) { .footer-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 820px) { .footer-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.footer-col h4 { font-family: var(--srx-font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--srx-accent-hi); margin: 0 0 0.65rem; }
+.footer-col h2 { font-family: var(--srx-font-mono); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--srx-accent-hi); margin: 0 0 0.65rem; }
 .footer-col ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .footer-col a { color: var(--srx-prose); text-decoration: none; font-size: 0.84rem; overflow-wrap: anywhere; }
 .footer-col a:hover { color: var(--srx-ink); }
