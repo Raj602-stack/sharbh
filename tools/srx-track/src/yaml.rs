@@ -369,6 +369,11 @@ fn tokenize_lines(input: &str) -> Result<Vec<YamlLine>, String> {
     Ok(out)
 }
 
+/// A quote opens a quoted scalar only at a token start, not inside a plain word like `Don't`.
+fn quote_opens(bytes: &[u8], i: usize) -> bool {
+    i == 0 || matches!(bytes[i - 1], b' ' | b'\t' | b'[' | b'{' | b',')
+}
+
 fn strip_inline_comment(s: &str) -> &str {
     if s.starts_with('#') {
         return "";
@@ -398,10 +403,10 @@ fn strip_inline_comment(s: &str) -> &str {
                 in_single = false;
             }
             i += 1;
-        } else if b == b'"' {
+        } else if b == b'"' && quote_opens(bytes, i) {
             in_double = true;
             i += 1;
-        } else if b == b'\'' {
+        } else if b == b'\'' && quote_opens(bytes, i) {
             in_single = true;
             i += 1;
         } else if b == b'#' && i > 0 && bytes[i - 1].is_ascii_whitespace() {
@@ -689,6 +694,19 @@ fn parse_scalar(raw: &str, line_no: usize) -> Result<JsonValue, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inline_comment_after_apostrophe_in_plain_value_is_stripped() {
+        let doc = parse_yaml("title: Don't panic # note\nsize: 5\" # inches\n")
+            .unwrap_or_else(|e| panic!("parse failed: {e}"));
+        assert_eq!(doc.get_str("title"), Some("Don't panic"));
+        assert_eq!(doc.get_str("size"), Some("5\""));
+        // Real quoted scalars still keep a `#` inside the quotes.
+        let quoted = parse_yaml("a: 'x # y' # c\nb: \"p # q\" # c\n")
+            .unwrap_or_else(|e| panic!("parse failed: {e}"));
+        assert_eq!(quoted.get_str("a"), Some("x # y"));
+        assert_eq!(quoted.get_str("b"), Some("p # q"));
+    }
 
     #[test]
     fn rejects_multi_document_streams_and_content_after_doc_end() {
