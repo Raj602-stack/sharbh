@@ -1446,7 +1446,8 @@ where
             .and_then(serde_json::Value::as_str)
             .unwrap_or("");
         let resp = match method {
-            "notifications/initialized" => continue,
+            // JSON-RPC 2.0: a server MUST NOT reply to a notification.
+            m if m.starts_with("notifications/") => continue,
             "initialize" => {
                 let requested = val
                     .get("params")
@@ -1949,7 +1950,8 @@ where
             continue;
         }
         let resp = match method {
-            "notifications/initialized" => continue,
+            // JSON-RPC 2.0: a server MUST NOT reply to a notification.
+            m if m.starts_with("notifications/") => continue,
             "initialize" => srx_kernel::mcp_wire::JsonRpcResponse::ok(
                 id,
                 serde_json::json!({
@@ -2546,6 +2548,7 @@ mod serve_ptc_tests {
         let disabled_in = concat!(
             "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}\n",
             "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n",
+            "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":1}}\n",
             "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}\n",
             "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/list\"}\n",
             "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"prompts/list\"}\n",

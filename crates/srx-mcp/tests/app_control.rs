@@ -287,6 +287,7 @@ fn cli_app_control_serves_ndjson_initialize_list_and_policy_gated_calls() {
         &[
             json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}),
             json!({"jsonrpc":"2.0","method":"notifications/initialized","params":{}}),
+            json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}),
             json!({"jsonrpc":"2.0","id":2,"method":"ping","params":{}}),
             json!({"jsonrpc":"2.0","id":3,"method":"tools/list","params":{}}),
             json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"srx.settings.set","arguments":{"key":"ui.density","value":"compact"}}}),

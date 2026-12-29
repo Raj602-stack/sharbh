@@ -312,7 +312,8 @@ fn serve_app_control_stdio<B: AppControlBackend>(
                     }),
                 ))?;
             }
-            "notifications/initialized" => {}
+            // JSON-RPC 2.0: a server MUST NOT reply to a notification.
+            m if m.starts_with("notifications/") => {}
             "ping" => {
                 write_ndjson_stdout(&JsonRpcResponse::ok(id.unwrap_or(0), json!({})))?;
             }
