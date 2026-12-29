@@ -39,6 +39,26 @@ fn follow_mode_prevents_cycles_and_auto_unfollows_on_local_edit() -> Result<(), 
 }
 
 #[test]
+fn peer_follow_cycle_through_local_node_is_rejected() -> Result<(), CollabError> {
+    let a = [1u8; 32];
+    let b = [2u8; 32];
+    let c = [3u8; 32];
+    let mut follow = FollowModeState::new(a);
+
+    // Local A follows B, and B follows C.
+    follow.set_peer_follow(b, Some(c));
+    follow.start_following(b)?;
+
+    // C -> A would close A -> B -> C -> A, so the edge must be ignored.
+    follow.set_peer_follow(c, Some(a));
+
+    // With C -> A stored, following B again would fail as a cycle.
+    follow.unfollow();
+    follow.start_following(b)?;
+    Ok(())
+}
+
+#[test]
 fn channels_audio_call_room_and_no_zed_cloud_urls() -> Result<(), CollabError> {
     assert!(reject_zed_cloud_endpoint("wss://collab.zed.dev/ws").is_err());
     assert!(reject_zed_cloud_endpoint("https://relay.example.org/p2p").is_ok());

@@ -99,7 +99,12 @@ impl FollowModeState {
                     if node == follower || !visited.insert(node) {
                         return;
                     }
-                    cursor = self.peer_follows.get(&node).copied();
+                    // The local node's own edge lives in `following`, not `peer_follows`.
+                    cursor = if node == self.local_node_id {
+                        self.following
+                    } else {
+                        self.peer_follows.get(&node).copied()
+                    };
                 }
                 self.peer_follows.insert(follower, t);
             }
