@@ -620,10 +620,13 @@ impl SharbhDesktopView {
             }
         }
         if prefix == srx_kit::QuickAccessPrefix::File && !q.is_empty() {
+            // Cap file rows on their own count; `out` already holds the matching commands.
+            let mut files_added = 0usize;
             for entry in &self.workspace.files {
                 if entry.rel_path.to_ascii_lowercase().contains(&q) {
                     out.push((entry.rel_path.clone(), "Open File".to_owned(), "file"));
-                    if out.len() >= 18 {
+                    files_added += 1;
+                    if files_added >= 18 {
                         break;
                     }
                 }
