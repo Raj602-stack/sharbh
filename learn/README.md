@@ -8,7 +8,7 @@
 
 Choose the entry door that matches your goal today.
 
-## Three Entry Doors
+## Entry Doors
 
 | Goal | First Step | Next Link |
 | :--- | :--- | :--- |

@@ -9,7 +9,7 @@ Thank you for your interest in Sharbh. Contact the lead maintainer at `sarvex.ja
 
 ## Before You Start
 
-Start with [learn/README.md](./learn/README.md) (three-door hub) and [learn/quickstart.md](./learn/quickstart.md) (5-minute offline smoke command).
+Start with [learn/README.md](./learn/README.md) (entry-door hub) and [learn/quickstart.md](./learn/quickstart.md) (5-minute offline smoke command).
 
 Read these reference files next:
 
