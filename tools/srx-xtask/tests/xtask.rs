@@ -514,6 +514,23 @@ fn release_semver_bumps_and_prepare_dry_run_and_apply() {
     ));
     assert!(cut.contains("## [0.0.1] - 2026-12-19"));
 
+    // An empty Unreleased section with no blank line before the next heading.
+    let tight = "# Changelog\n\n## [Unreleased]\n## [0.0.1] - 2026-12-19\n\n* Init.\n";
+    let tight_cut =
+        cut_changelog_release(tight, "0.0.2", "2026-12-20").unwrap_or_else(|e| panic!("{e}"));
+    assert!(tight_cut.contains("## [0.0.2] - 2026-12-20\n\n### Changed\n\n* Release v0.0.2.\n"));
+    assert_eq!(
+        srx_xtask::release::extract_changelog_notes(&tight_cut, "0.0.2"),
+        "### Changed\n\n* Release v0.0.2."
+    );
+    assert_eq!(
+        srx_xtask::release::extract_changelog_notes(
+            "## [0.0.2] - d\n## [0.0.1] - c\n* a\n",
+            "0.0.2"
+        ),
+        "Release v0.0.2 of Sharbh."
+    );
+
     // Dry-run mutates zero files; apply updates VERSION, Cargo.toml, and CHANGELOG.md.
     let dir = temp_dir("release");
     seed_valid_repo(&dir);

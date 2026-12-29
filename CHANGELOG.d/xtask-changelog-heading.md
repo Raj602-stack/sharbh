@@ -1,0 +1,2 @@
+section: Fixed
+* Handle an empty changelog section that sits directly above the next version heading in `cargo xtask release`. `cut_changelog_release` and `extract_changelog_notes` searched for the next heading as `"\n## ["` starting at the first body line, so a heading on that line was missed. A cut then moved the previous release body under the new heading, and the release notes repeated the previous version.

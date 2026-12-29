@@ -3250,6 +3250,15 @@ fn cmd_notes(repo_root: &Path, args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Returns the byte offset where the next `## [` version heading line starts in `body`,
+/// including a heading on the first line (an empty section with no blank line).
+fn next_version_heading(body: &str) -> Option<usize> {
+    if body.starts_with("## [") {
+        return Some(0);
+    }
+    body.find("\n## [").map(|p| p + 1)
+}
+
 pub fn extract_changelog_notes(text: &str, version: &str) -> String {
     let heading = format!("## [{version}]");
     let Some(start_idx) = text.find(&heading) else {
@@ -3258,7 +3267,7 @@ pub fn extract_changelog_notes(text: &str, version: &str) -> String {
     let after = &text[start_idx..];
     let body_start = after.find('\n').map(|p| p + 1).unwrap_or(after.len());
     let body = &after[body_start..];
-    let section = match body.find("\n## [") {
+    let section = match next_version_heading(body) {
         Some(end) => &body[..end],
         None => body,
     };
@@ -3707,11 +3716,11 @@ pub fn cut_changelog_release(text: &str, version: &str, date: &str) -> Result<St
         .find('\n')
         .map(|rel| after_heading + rel + 1)
         .unwrap_or(text.len());
-    let next_section_rel = text[body_start..].find("\n## [");
+    let next_section_rel = next_version_heading(&text[body_start..]);
     let (unreleased_body, rest) = match next_section_rel {
         Some(rel) => (
             &text[body_start..body_start + rel],
-            &text[body_start + rel + 1..],
+            &text[body_start + rel..],
         ),
         None => (&text[body_start..], ""),
     };
