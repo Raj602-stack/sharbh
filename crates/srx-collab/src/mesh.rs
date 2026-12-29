@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use subtle::ConstantTimeEq;
 
-/// Little-endian 2-byte magic header (`"SR"`, `specs/collab.md` §3.3).
+/// Magic `0x5352`, written little-endian as bytes `0x52 0x53` (`specs/collab.md` §3.3).
 pub const WAN_FRAME_MAGIC: u16 = 0x5352;
 /// WAN wire protocol major version.
 pub const WAN_PROTO_MAJOR: u8 = 1;

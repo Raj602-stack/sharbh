@@ -252,7 +252,7 @@ impl SignedCobStore {
         }
     }
 
-    /// Updates the peer registry (for example after causal revocation).
+    /// Creates an empty store that verifies against `peers` (same as [`Self::new`]).
     pub fn with_peers(peers: PeerRegistry) -> Self {
         Self::new(peers)
     }
