@@ -369,13 +369,26 @@ impl AcpServer {
                 format!("ACP frame exceeds {MAX_ACP_LINE_BYTES} bytes"),
             )];
         }
-        let req: JsonRpcIncoming = match serde_json::from_str(raw_line) {
-            Ok(r) => r,
+        // JSON-RPC 2.0: -32700 is only for invalid JSON; valid JSON that is not a
+        // request object (for example `[]` or `{"id":1}`) is an Invalid Request.
+        let raw: Value = match serde_json::from_str(raw_line) {
+            Ok(v) => v,
             Err(e) => {
                 return vec![Self::err_response(
                     None,
                     JSONRPC_PARSE_ERROR,
                     format!("Parse error: {e}"),
+                )];
+            }
+        };
+        let raw_id = raw.get("id").cloned();
+        let req: JsonRpcIncoming = match serde_json::from_value(raw) {
+            Ok(r) => r,
+            Err(e) => {
+                return vec![Self::err_response(
+                    raw_id,
+                    JSONRPC_INVALID_REQUEST,
+                    format!("Invalid Request: {e}"),
                 )];
             }
         };
@@ -2276,6 +2289,8 @@ impl AcpServer {
                     "Unknown or missing sessionId",
                 )]
             }
+            // JSON-RPC 2.0: never reply to a notification (a message without an `id`).
+            _ if id.is_none() => Vec::new(),
             other => vec![Self::err_response(
                 id,
                 JSONRPC_METHOD_NOT_FOUND,
@@ -2839,6 +2854,24 @@ mod tests {
             server.handle_line(&ok_sm.to_string())[0]["result"]["found"],
             false
         );
+    }
+
+    #[test]
+    fn acp_jsonrpc_invalid_request_and_unknown_notification() {
+        let mut server = AcpServer::new(AcpServerConfig::default());
+        // Invalid JSON stays a Parse error.
+        let parse = server.handle_line("not-json");
+        assert_eq!(parse[0]["error"]["code"], JSONRPC_PARSE_ERROR);
+        // Valid JSON that is not a request is an Invalid Request and keeps its id.
+        let no_method = server.handle_line(r#"{"jsonrpc":"2.0","id":1}"#);
+        assert_eq!(no_method[0]["id"], 1);
+        assert_eq!(no_method[0]["error"]["code"], JSONRPC_INVALID_REQUEST);
+        let array = server.handle_line("[]");
+        assert_eq!(array[0]["error"]["code"], JSONRPC_INVALID_REQUEST);
+        // An unknown notification gets no reply; the same method with an id still does.
+        assert!(server.handle_line(r#"{"jsonrpc":"2.0","method":"$/foo"}"#).is_empty());
+        let unknown = server.handle_line(r#"{"jsonrpc":"2.0","id":2,"method":"$/foo"}"#);
+        assert_eq!(unknown[0]["error"]["code"], JSONRPC_METHOD_NOT_FOUND);
     }
 
     #[test]
