@@ -314,6 +314,20 @@ fn cli_app_control_serves_ndjson_initialize_list_and_policy_gated_calls() {
     );
     assert!(resps[6]["result"]["structuredContent"]["commit_id"].is_string());
 
+    // Unknown methods are -32601 (Method not found); a bad jsonrpc version is -32600.
+    let code_resps = run(
+        &[],
+        &[
+            json!({"jsonrpc":"2.0","id":1,"method":"resources/list","params":{}}),
+            json!({"jsonrpc":"1.0","id":2,"method":"tools/list","params":{}}),
+        ],
+    );
+    assert_eq!(code_resps.len(), 2);
+    assert_eq!(code_resps[0]["id"].as_u64(), Some(1));
+    assert_eq!(code_resps[0]["error"]["code"].as_i64(), Some(-32601));
+    assert_eq!(code_resps[1]["id"].as_u64(), Some(2));
+    assert_eq!(code_resps[1]["error"]["code"].as_i64(), Some(-32600));
+
     // Default Plan mode under lan egress allows read-only and blocks mutations fail-closed.
     let plan_resps = run(
         &["--egress", "lan"],

@@ -17,8 +17,8 @@
 use serde::Serialize;
 use serde_json::{Value, json};
 use srx_kernel::mcp_wire::{
-    MAX_JSON_NESTING_DEPTH, MAX_JSONRPC_FRAME_BYTES, MCP_PROTOCOL_VERSION_LATEST, McpWorkerCallReq,
-    McpWorkerCallResp, McpWorkerProbeReq, McpWorkerProbeResp, check_json_depth,
+    MAX_JSON_NESTING_DEPTH, MAX_JSONRPC_FRAME_BYTES, MCP_PROTOCOL_VERSION_LATEST, McpMethod,
+    McpWorkerCallReq, McpWorkerCallResp, McpWorkerProbeReq, McpWorkerProbeResp, check_json_depth,
     compute_schema_digest, compute_tool_fingerprint, scrub_mcp_text,
 };
 use srx_mcp::{
@@ -40,6 +40,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const MAX_APP_CONTROL_FRAMES: usize = 1_024;
 const JSONRPC_ERR_PARSE: i32 = -32700;
 const JSONRPC_ERR_INVALID_REQUEST: i32 = -32600;
+const JSONRPC_ERR_METHOD_NOT_FOUND: i32 = -32601;
 
 const MAX_MCP_TOOL_STUBS: usize = 128;
 const MAX_MCP_NAME_BYTES: usize = 96;
@@ -316,6 +317,18 @@ fn serve_app_control_stdio<B: AppControlBackend>(
             m if m.starts_with("notifications/") => {}
             "ping" => {
                 write_ndjson_stdout(&JsonRpcResponse::ok(id.unwrap_or(0), json!({})))?;
+            }
+            // JSON-RPC 2.0: a well-formed request for a method the server lacks is -32601.
+            m if id.is_some()
+                && !m.is_empty()
+                && val.get("jsonrpc").and_then(Value::as_str) == Some("2.0")
+                && serde_json::from_value::<McpMethod>(Value::String(m.to_owned())).is_err() =>
+            {
+                write_ndjson_stdout(&JsonRpcResponse::err(
+                    id.unwrap_or(0),
+                    JSONRPC_ERR_METHOD_NOT_FOUND,
+                    format!("method not found: {m}"),
+                ))?;
             }
             _ => match serde_json::from_value::<JsonRpcRequest>(val) {
                 Ok(req) => {

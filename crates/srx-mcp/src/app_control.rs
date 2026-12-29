@@ -39,6 +39,7 @@ pub const MAX_APP_CONTROL_RECEIPTS: usize = 1_024;
 pub const MAX_APP_CONTROL_ARGS_BYTES: usize = 16 * 1024;
 
 const MAX_APP_CONTROL_RECEIPT_REASON_BYTES: usize = 256;
+const JSONRPC_ERR_INVALID_REQUEST: i32 = -32600;
 const JSONRPC_ERR_METHOD_NOT_FOUND: i32 = -32601;
 const JSONRPC_ERR_INVALID_PARAMS: i32 = -32602;
 const JSONRPC_ERR_POLICY_DENIED: i32 = -32001;
@@ -1438,7 +1439,7 @@ where
         if !req.validate() {
             return JsonRpcResponse::err(
                 req.id,
-                JSONRPC_ERR_INVALID_PARAMS,
+                JSONRPC_ERR_INVALID_REQUEST,
                 "request jsonrpc version must be 2.0",
             );
         }
