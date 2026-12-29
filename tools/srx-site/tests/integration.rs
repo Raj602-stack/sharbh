@@ -3755,6 +3755,9 @@ fn angel_investor_funnel_cross_links_on_website_and_docs() {
         )
     );
     assert!(web_index.contains("<span class=\"sr-only\">Vision</span>"));
+    assert!(web_index.contains(
+        "<a class=\"nav-icon-btn\" href=\"https://github.com/Tantrh/sharbh\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"GitHub Repository (opens in a new tab)\">"
+    ));
 
     let benchmarks = fs::read_to_string(web_out.join("benchmarks/index.html"))
         .unwrap_or_else(|e| panic!("read benchmarks/index.html: {e}"));
