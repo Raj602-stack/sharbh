@@ -5934,7 +5934,9 @@ pub fn build_ensure_final_newline_edit(buf: &RopeBuffer) -> Result<Option<TextEd
     if total.0 == 0 {
         return Ok(None);
     }
-    let tail = buf.slice_utf8(ByteOffset(total.0.saturating_sub(1))..total)?;
+    // Slice the last char, not the last byte, so a multi-byte final char stays valid UTF-8.
+    let last_char_start = buf.char_to_byte(CharOffset(buf.len_chars().0.saturating_sub(1)))?;
+    let tail = buf.slice_utf8(last_char_start..total)?;
     if tail == "\n" {
         return Ok(None);
     }
@@ -6849,6 +6851,17 @@ mod wave5h_tests {
         assert_eq!(build_ensure_final_newline_edit(&ws)?, None);
         let empty = RopeBuffer::new();
         assert_eq!(build_ensure_final_newline_edit(&empty)?, None);
+
+        // A multi-byte final char must not split a UTF-8 sequence.
+        let accented = RopeBuffer::from_str("café");
+        let accented_edit =
+            build_ensure_final_newline_edit(&accented)?.ok_or("expected final newline edit")?;
+        assert_eq!(accented_edit.range, ByteOffset(5)..ByteOffset(5));
+        assert_eq!(accented_edit.replacement, "\n");
+        assert_eq!(
+            build_ensure_final_newline_edit(&RopeBuffer::from_str("日本\n"))?,
+            None
+        );
         Ok(())
     }
 
