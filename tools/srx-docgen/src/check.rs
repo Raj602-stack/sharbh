@@ -1055,10 +1055,14 @@ fn is_valid_semver(version: &str) -> bool {
     ) else {
         return false;
     };
-    if ![maj, min, pat]
+    let digits_ok = [maj, min, pat]
         .iter()
-        .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
-    {
+        .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    // SemVer 2.0.0 forbids leading zeros, matching `cargo xtask version check`.
+    let leading_zero = [maj, min, pat]
+        .iter()
+        .any(|p| p.len() > 1 && p.starts_with('0'));
+    if !digits_ok || leading_zero {
         return false;
     }
     if let Some(p) = pre {
@@ -1071,7 +1075,11 @@ fn is_valid_semver(version: &str) -> bool {
         let Ok(n) = num.parse::<u64>() else {
             return false;
         };
-        if n == 0 || num.is_empty() || !num.bytes().all(|b| b.is_ascii_digit()) {
+        if n == 0
+            || num.is_empty()
+            || num.starts_with('0')
+            || !num.bytes().all(|b| b.is_ascii_digit())
+        {
             return false;
         }
     }
@@ -2214,6 +2222,17 @@ mod tests {
         check_public_ascii_author("README.md", "Copyright 2026 Sarvex ☠ Jatasra", &mut bad);
         assert_eq!(bad.len(), 1);
         assert_eq!(bad[0].code, "PUBLIC_ASCII_AUTHOR");
+    }
+
+    #[test]
+    fn semver_rejects_leading_zeros_like_xtask() {
+        assert!(is_valid_semver("0.0.1"));
+        assert!(is_valid_semver("0.10.0"));
+        assert!(is_valid_semver("0.1.0-rc.10"));
+        assert!(!is_valid_semver("01.0.0"));
+        assert!(!is_valid_semver("0.01.0"));
+        assert!(!is_valid_semver("0.0.01"));
+        assert!(!is_valid_semver("0.1.0-alpha.01"));
     }
 
     #[test]
