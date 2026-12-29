@@ -68,8 +68,15 @@ pub fn map_span_to_otlp_json(
         json!({ "key": "gen_ai.operation.name", "value": { "stringValue": clean.operation } }),
         json!({ "key": "srx.span.bucket", "value": { "stringValue": bucket_name(clean.bucket) } }),
     ];
+    // OTLP attribute keys must be unique; keep the first value for each mapped key.
+    let mut emitted = std::collections::BTreeSet::new();
+    emitted.insert("gen_ai.operation.name".to_owned());
+    emitted.insert("srx.span.bucket".to_owned());
     for (k, v) in clean.attrs {
         let mapped = map_semconv_key(&k);
+        if !emitted.insert(mapped.to_owned()) {
+            continue;
+        }
         let value = if matches!(
             mapped,
             "gen_ai.usage.input_tokens"
@@ -445,6 +452,43 @@ mod tests {
         ev.parent_span_id = Some([0xabu8; 8]);
         let with_parent = super::map_span_to_otlp_json(&ev, false, true);
         assert_eq!(with_parent["parentSpanId"], "abababababababab");
+    }
+
+    #[test]
+    fn emits_each_attribute_key_once() {
+        let ev = srx_proto::AdeSpanEvent {
+            trace_id: [1u8; 16],
+            span_id: [2u8; 8],
+            parent_span_id: None,
+            change_id: None,
+            session_id: srx_proto::SessionId([3u8; 16]),
+            bucket: srx_proto::SpanBucket::Llm,
+            operation: "chat".to_owned(),
+            start_unix_ns: 10,
+            end_unix_ns: 20,
+            status_ok: true,
+            dropped_spans_total: 0,
+            attrs: vec![
+                ("operation".to_owned(), "other".to_owned()),
+                ("gen_ai.operation.name".to_owned(), "again".to_owned()),
+                ("input_tokens".to_owned(), "1".to_owned()),
+                ("gen_ai.usage.input_tokens".to_owned(), "2".to_owned()),
+            ],
+        };
+        let span = super::map_span_to_otlp_json(&ev, false, true);
+        let attrs = span["attributes"].as_array().cloned().unwrap_or_default();
+        let mut keys: Vec<&str> = attrs.iter().filter_map(|a| a["key"].as_str()).collect();
+        let total = keys.len();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), total, "duplicate keys: {attrs:?}");
+        // The span's own operation wins over attribute copies, and the first token value is kept.
+        assert!(attrs.iter().any(|a| {
+            a["key"] == "gen_ai.operation.name" && a["value"]["stringValue"] == "chat"
+        }));
+        assert!(attrs.iter().any(|a| {
+            a["key"] == "gen_ai.usage.input_tokens" && a["value"]["intValue"] == "1"
+        }));
     }
 
     #[test]

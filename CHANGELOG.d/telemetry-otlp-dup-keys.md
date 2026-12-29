@@ -1,0 +1,2 @@
+section: Fixed
+* Emit each OTLP span attribute key once in `srx-telemetry`. `map_span_to_otlp_json` always added `gen_ai.operation.name` and then appended every span attribute after key mapping, so an `operation` attribute, a raw `gen_ai.operation.name`, or two keys mapping to the same semconv name produced duplicate keys, which OTLP forbids. The first value for each key now wins, so the span operation takes precedence.
