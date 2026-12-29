@@ -885,16 +885,17 @@ impl SharbhDesktopView {
             self.status_message = "Workspace search active. Type query and press Enter.".to_owned();
             return true;
         }
-        if mod_primary && !shift && lower_key == "f" {
-            self.active_stage_overlay = None;
-            self.active_input = InputTarget::EditorFind;
-            self.status_message = "Find in file active. Type query and press Enter.".to_owned();
-            return true;
-        }
+        // Check Replace first: the Find arm below also matches macOS Cmd+Alt+F.
         if (mod_primary && !shift && !alt && lower_key == "h")
             || (platform && alt && !ctrl && !shift && lower_key == "f")
         {
             self.open_editor_replace();
+            return true;
+        }
+        if mod_primary && !shift && lower_key == "f" {
+            self.active_stage_overlay = None;
+            self.active_input = InputTarget::EditorFind;
+            self.status_message = "Find in file active. Type query and press Enter.".to_owned();
             return true;
         }
         if mod_primary && !shift && !alt && lower_key == "r" {

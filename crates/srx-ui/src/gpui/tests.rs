@@ -7527,6 +7527,15 @@ fn gpui_sublime_wave5k_copy_cut_paste_history_find_replace_and_goto() {
     assert!(view.handle_key_input_full("tab", None, false, false, false, false));
     assert_eq!(view.active_input, InputTarget::EditorReplace);
 
+    // macOS Cmd+Alt+F opens Replace; plain Cmd+F still opens Find.
+    view.active_input = InputTarget::None;
+    assert!(view.handle_key_input_full("f", Some("f"), false, true, false, true));
+    assert_eq!(view.active_input, InputTarget::EditorReplace);
+    view.active_input = InputTarget::None;
+    assert!(view.handle_key_input_full("f", Some("f"), false, true, false, false));
+    assert_eq!(view.active_input, InputTarget::EditorFind);
+    view.active_input = InputTarget::EditorReplace;
+
     view.editor_find_buf = "foo".to_owned();
     view.editor_replace_buf = "qux".to_owned();
     view.editor_find_whole_word = true;
