@@ -299,6 +299,17 @@ fn ff_131_sharded_plan_genesis_tarjan_scc_and_materialize() -> Result<(), Box<dy
     assert_eq!(idx.hot_shard_count(), MAX_HOT_PROSE_SHARDS);
     assert_eq!(idx.cold_shard_count(), 3);
 
+    // Rewriting a resident hot shard updates it in place and evicts nothing.
+    let last = MAX_HOT_PROSE_SHARDS + 2;
+    idx.write_signed_shard(
+        &sk,
+        &format!("shard-{last}"),
+        &format!("plan/tasks/t-{last}.md"),
+        &format!("# Task {last}\nRevised prose.\n"),
+    )?;
+    assert_eq!(idx.hot_shard_count(), MAX_HOT_PROSE_SHARDS);
+    assert_eq!(idx.cold_shard_count(), 3);
+
     // Reject path traversal (K-INV-13).
     assert!(
         idx.write_signed_shard(&sk, "bad", "../escape.md", "nope")

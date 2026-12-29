@@ -242,6 +242,8 @@ impl PlanShardIndex {
         };
         self.cold_shards.remove(shard_id);
         self.hot_order.retain(|id| id != shard_id);
+        // Drop the old copy first so a rewrite of a resident shard does not evict another one.
+        self.hot_shards.remove(shard_id);
         while self.hot_shards.len() >= MAX_HOT_PROSE_SHARDS {
             if let Some(evicted_id) = self.hot_order.pop_front()
                 && let Some(evicted) = self.hot_shards.remove(&evicted_id)
