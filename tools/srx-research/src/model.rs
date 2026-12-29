@@ -825,10 +825,61 @@ impl Catalog {
         {
             return Err(format!("sweep notes contains forbidden STE term `{term}`"));
         }
+        for (field, date) in [("from", &window.from), ("to", &window.to)] {
+            if !is_iso_calendar_date(date) {
+                return Err(format!("invalid sweep `{field}` date `{date}`; expected YYYY-MM-DD"));
+            }
+        }
+        if window.from > window.to {
+            return Err(format!(
+                "sweep `from` ({}) is after `to` ({})",
+                window.from, window.to
+            ));
+        }
+        // `to_json` stores counts as i64; reject values that would wrap.
+        for (field, count) in [
+            ("hits_evaluated", window.hits_evaluated),
+            ("admitted", window.admitted),
+            ("rejected", window.rejected),
+        ] {
+            if i64::try_from(count).is_err() {
+                return Err(format!("sweep `{field}` is too large"));
+            }
+        }
         self.swept.push(window);
         self.updated = today_utc();
         Ok(())
     }
+}
+
+/// Returns `true` for a real `YYYY-MM-DD` calendar date (month and day in range, leap years).
+fn is_iso_calendar_date(s: &str) -> bool {
+    let b = s.as_bytes();
+    if b.len() != 10
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || ![0, 1, 2, 3, 5, 6, 8, 9]
+            .iter()
+            .all(|&i| b[i].is_ascii_digit())
+    {
+        return false;
+    }
+    let (Ok(year), Ok(month), Ok(day)) = (
+        s[0..4].parse::<u32>(),
+        s[5..7].parse::<u32>(),
+        s[8..10].parse::<u32>(),
+    ) else {
+        return false;
+    };
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=max_day).contains(&day)
 }
 
 fn req_str(val: &JsonValue, key: &str, ctx: &str) -> Result<String, String> {

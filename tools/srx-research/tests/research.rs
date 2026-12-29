@@ -479,6 +479,23 @@ fn admit_reject_and_record_sweep_enforce_invariants() {
     };
     assert!(catalog.record_sweep(bad_sweep).is_err());
 
+    // Dates must be real YYYY-MM-DD values with `from` <= `to`, and counts must fit the catalog.
+    let sweep_with = |from: &str, to: &str, hits: u64| SweptWindow {
+        from: from.to_owned(),
+        to: to.to_owned(),
+        run: "2026-12-20".to_owned(),
+        battery: "full".to_owned(),
+        domains: vec!["all".to_owned()],
+        hits_evaluated: hits,
+        admitted: 1,
+        rejected: 1,
+        notes: "Range check.".to_owned(),
+    };
+    assert!(catalog.record_sweep(sweep_with("foo", "2026-12-20", 10)).is_err());
+    assert!(catalog.record_sweep(sweep_with("2026-02-30", "2026-12-20", 10)).is_err());
+    assert!(catalog.record_sweep(sweep_with("2026-12-31", "2026-01-01", 10)).is_err());
+    assert!(catalog.record_sweep(sweep_with("2026-11-01", "2026-12-20", u64::MAX)).is_err());
+
     // Valid `full` sweep with `all` expands to registered domains.
     let good_sweep = SweptWindow {
         from: "2026-11-01".to_owned(),
