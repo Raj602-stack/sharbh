@@ -2419,6 +2419,27 @@ fn approval_capsule_preempts_morph_popover_and_palette_opens_it() {
 }
 
 #[test]
+fn palette_morph_level_full_f4_selects_layered() {
+    let mut view = SharbhDesktopView::new(None, false, ThemeId::SharbhDark, false);
+    view.open_palette();
+    let idx = view
+        .filtered_palette_entries()
+        .iter()
+        .position(|(label, _, _)| *label == "Morph Level: Full (F4)")
+        .unwrap_or_else(|| panic!("Morph Level: Full (F4) palette entry"));
+    view.execute_palette_index(idx);
+    assert!(!view.shell.morph_slider.auto);
+    assert_eq!(
+        view.shell.morph_slider.preferred_profile,
+        Some(srx_proto::FidelityProfile::Layered)
+    );
+    assert_eq!(
+        view.shell.morph_slider.level_pct,
+        srx_proto::FidelityProfile::Layered.default_level_pct()
+    );
+}
+
+#[test]
 fn rscode_settings_scope_keybindings_locale_and_vscode_import() {
     let mut view = SharbhDesktopView::new(None, false, ThemeId::SharbhDark, false);
     assert_eq!(view.settings_scope, srx_kit::SettingScope::UserGlobal);
