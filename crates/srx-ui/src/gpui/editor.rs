@@ -2121,13 +2121,22 @@ impl SharbhDesktopView {
     /// Runs bounded two-pass search across the bound workspace root.
     pub fn run_workspace_search(&mut self) -> Result<usize, SurfaceError> {
         let count = self.workspace.search_workspace()?;
-        let files = self.workspace.workspace_search_stats.files_scanned;
+        // Count files that contain a match, not every file the search scanned.
+        let files = self
+            .workspace
+            .workspace_search_matches
+            .iter()
+            .map(|m| m.rel_path.as_str())
+            .collect::<std::collections::BTreeSet<_>>()
+            .len();
         let trunc = if self.workspace.workspace_search_truncated {
             " (truncated)"
         } else {
             ""
         };
-        self.status_message = format!("Found {count} matches in {files} files{trunc}.");
+        let match_word = if count == 1 { "match" } else { "matches" };
+        let file_word = if files == 1 { "file" } else { "files" };
+        self.status_message = format!("Found {count} {match_word} in {files} {file_word}{trunc}.");
         Ok(count)
     }
 

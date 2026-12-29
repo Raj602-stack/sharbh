@@ -514,6 +514,33 @@ fn desktop_view_workspace_search_and_editor_find_shortcuts() {
 }
 
 #[test]
+fn workspace_search_status_counts_files_with_matches() {
+    let dir = std::env::temp_dir().join(format!("srx-ui-search-status-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(std::fs::create_dir_all(&dir).is_ok());
+    assert!(std::fs::write(dir.join("hit.rs"), "fn needle() { needle(); }\n").is_ok());
+    assert!(std::fs::write(dir.join("miss_a.rs"), "fn other() {}\n").is_ok());
+    assert!(std::fs::write(dir.join("miss_b.rs"), "fn third() {}\n").is_ok());
+
+    let mut view = SharbhDesktopView::with_workspace(
+        None,
+        Some(dir.clone()),
+        false,
+        ThemeId::SharbhDark,
+        false,
+    );
+    view.workspace.workspace_search_query = "needle".to_owned();
+    assert_eq!(view.run_workspace_search(), Ok(2));
+    assert_eq!(view.status_message, "Found 2 matches in 1 file.");
+
+    view.workspace.workspace_search_query = "third".to_owned();
+    assert_eq!(view.run_workspace_search(), Ok(1));
+    assert_eq!(view.status_message, "Found 1 match in 1 file.");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn desktop_view_cycles_font_profiles_with_safe_fallback() {
     let mut view = SharbhDesktopView::with_workspace_and_fonts(
         None,
