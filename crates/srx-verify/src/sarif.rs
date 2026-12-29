@@ -361,6 +361,10 @@ fn canonical_fingerprint(
     hasher.update(b"srx.sarif.fp/v1\0");
     hasher.update((rule_id.len() as u32).to_be_bytes());
     hasher.update(rule_id.as_bytes());
+    // Always hash the artifact URI: tools such as CodeQL compute partialFingerprints from
+    // the line text only, so the same line in two files would otherwise collide.
+    hasher.update((uri.len() as u32).to_be_bytes());
+    hasher.update(uri.as_bytes());
     if let Some(map) = partial
         && !map.is_empty()
     {
@@ -373,8 +377,6 @@ fn canonical_fingerprint(
         }
     } else {
         hasher.update([0u8]);
-        hasher.update((uri.len() as u32).to_be_bytes());
-        hasher.update(uri.as_bytes());
         let loc_tag = match location {
             FindingLocation::ByteSpan { start, len } => format!("b:{start}:{len}"),
             FindingLocation::LineRange {
@@ -971,6 +973,28 @@ mod roundtrip_tests {
         std::fs::write(dir.join("src/lib.rs"), b"pub fn ok() {}\n")
             .map_err(|e| VerifyError::InvalidInput(format!("write: {e}")))?;
         Ok(dir)
+    }
+
+    #[test]
+    fn sarif_keeps_same_partial_fingerprint_in_different_files() -> Result<(), VerifyError> {
+        let dir = make_temp_dir("cross-file")?;
+        std::fs::write(dir.join("src/b.rs"), b"pub fn ok() {}\n")
+            .map_err(|e| VerifyError::InvalidInput(format!("write: {e}")))?;
+        let root =
+            ConfinedDir::open(&dir).map_err(|e| VerifyError::InvalidInput(format!("open: {e}")))?;
+        let sarif = br#"{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"codeql"}},"results":[
+{"ruleId":"js/xss","message":{"text":"a"},"partialFingerprints":{"primaryLocationLineHash":"abc:1"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"src/lib.rs"},"region":{"startLine":1}}}]},
+{"ruleId":"js/xss","message":{"text":"b"},"partialFingerprints":{"primaryLocationLineHash":"abc:1"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"src/b.rs"},"region":{"startLine":1}}}]}
+]}]}"#;
+        let tree_oid = Oid {
+            algo: srx_proto::RepoHashAlgo::Sha256,
+            bytes: [1u8; 32],
+        };
+        let report = ingest_sarif_bytes(sarif, &root, &tree_oid, 100, None)?;
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(report.findings.len(), 2);
+        assert_eq!(report.deduplicated_count, 0);
+        Ok(())
     }
 
     #[test]
