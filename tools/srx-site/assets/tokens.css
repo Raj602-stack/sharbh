@@ -84,6 +84,7 @@
   --nx-accent-hi: var(--srx-accent-hi);
   --nx-accent-ink: var(--srx-accent-ink);
   --nx-accent-soft: var(--srx-accent-soft);
+  --nx-accent-glow: var(--srx-accent-glow);
   --nx-ok: var(--srx-ok);
   --nx-ok-soft: var(--srx-ok-soft);
   --nx-warn: var(--srx-warn);

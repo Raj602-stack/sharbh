@@ -605,6 +605,8 @@ fn drill_score_banner_follows_round_cards_in_dom() {
     assert!(css.contains("order:-1"));
     assert!(css.contains(".nowrap"));
     assert!(css.contains(".hud-pip"));
+    // pn-web `:target` flash reads --nx-accent-glow; it must alias a defined srx token.
+    assert!(css.contains("--nx-accent-glow:var(--srx-accent-glow)"));
 
     let zed_html = fs::read_to_string(out.join("zed/index.html"))
         .unwrap_or_else(|e| panic!("read zed parity page failed: {e}"));
