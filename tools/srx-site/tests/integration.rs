@@ -868,6 +868,7 @@ fn nextgen_motion_syntax_mermaid_popovers_and_consoles_present() {
     ] {
         assert!(web_home.contains(needle), "web home missing '{needle}'");
     }
+    assert!(web_home.contains("role=\"dialog\" aria-label=\"How Cedar Blocks Agent Mistakes\""));
     assert!(
         !web_home.contains("href=\"https://app.sharbh.dev/\""),
         "pre-GA web home must not emit clickable app.sharbh.dev link"
@@ -3435,6 +3436,8 @@ fn layer_a_morph_slider_renders_zero_js_on_website_and_gh_pages() {
         assert!(html.contains("class=\"morph-slider\""));
         assert!(html.contains("id=\"appearance-popover\""));
         assert!(html.contains("class=\"appearance-trigger\""));
+        // aria-label on a plain div is ignored; role=dialog gives the popover an accessible name.
+        assert!(html.contains("role=\"dialog\" aria-label=\"Appearance\""));
         assert!(html.contains("popovertarget=\"appearance-popover\""));
         assert!(html.contains("Optical: deep frost and rim glow."));
         assert!(html.contains("This page only"));

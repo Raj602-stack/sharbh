@@ -1023,7 +1023,7 @@ fn page_shell_with_meta(
 <button type=\"button\" class=\"mobile-menu-btn\" popovertarget=\"mobile-nav\" title=\"Menu\" aria-label=\"Open menu\"><svg class=\"icon\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h16M4 12h16M4 17h16\"/></svg><span class=\"sr-only\">Menu</span></button>\n\
 </div></div><div class=\"read-progress\" aria-hidden=\"true\"></div></header>\n\
 {mobile_nav}\
-<div id=\"appearance-popover\" class=\"appearance-popover\" popover=\"auto\" aria-label=\"Appearance\">\n\
+<div id=\"appearance-popover\" class=\"appearance-popover\" popover=\"auto\" role=\"dialog\" aria-label=\"Appearance\">\n\
 <div class=\"pop-head\"><strong>Appearance</strong><span class=\"morph-auto-meta\">This page only</span><button type=\"button\" class=\"pop-close\" popovertarget=\"appearance-popover\" popovertargetaction=\"hide\">Esc<span class=\"sr-only\"> close</span></button></div>\n\
 <div class=\"theme-section-lbl\">Visual Effects</div>\n\
 <div class=\"morph-auto-row\">\n\
@@ -1144,7 +1144,7 @@ fn render_workspace_verify_panel() -> &'static str {
 <span class=\"tc-line tc-ok\">[VERIFIED] Static excerpt from main — clone and run locally.</span>\
 </div>\
 <div class=\"term-controls\"><span>srx &middot; main &middot; 3 worktrees &middot; fail-closed</span><span class=\"btn-row\"><button type=\"button\" class=\"btn btn-sm\" popovertarget=\"pop-cedar-proof\">Inspect Policy Proof</button><a href=\"https://github.com/Tantrh/sharbh/blob/main/crates/srx-policy/policies/baseline.cedar\" rel=\"noopener noreferrer\" target=\"_blank\">baseline.cedar</a></span></div>\
-<div id=\"pop-cedar-proof\" class=\"proof-popover\" popover>\
+<div id=\"pop-cedar-proof\" class=\"proof-popover\" popover role=\"dialog\" aria-label=\"How Cedar Blocks Agent Mistakes\">\
 <div class=\"pop-head\"><strong>How Cedar Blocks Agent Mistakes</strong><button type=\"button\" class=\"pop-close\" popovertarget=\"pop-cedar-proof\" popovertargetaction=\"hide\">Esc<span class=\"sr-only\"> close</span></button></div>\
 <p>Every shell command, file write, and network call passes through a default-deny policy gate before spawn. A single <code>forbid</code> rule overrides all <code>permit</code> rules, so autonomous runs cannot escalate outside their isolated worktree.</p>\
 </div>"
