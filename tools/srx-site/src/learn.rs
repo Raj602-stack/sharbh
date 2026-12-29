@@ -48,8 +48,8 @@ pub const PERSONA_TRACKS: &[PersonaTrack] = &[
             },
             TrackStep {
                 title: "Key Terms Glossary",
-                target: "/#key-terms",
-                is_repo_file: false,
+                target: "learn/intern.md#2-key-terms-you-need-first",
+                is_repo_file: true,
                 note: "Understand ADE, sandbox tiers, CAS, and srxd.",
             },
             TrackStep {
