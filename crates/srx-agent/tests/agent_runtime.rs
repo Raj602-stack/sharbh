@@ -1474,6 +1474,34 @@ fn cli_compaction_budget_and_mode_check_smoke() {
     assert!(String::from_utf8_lossy(&mc_prot.stdout).contains("inv-3c-protected-path-write"));
 }
 
+#[test]
+fn cli_run_rejects_misspelled_flag_before_connecting() {
+    let bin = env!("CARGO_BIN_EXE_srx-agent");
+    let out = match Command::new(bin)
+        .args([
+            "run",
+            "--port",
+            "1",
+            "--model",
+            "m",
+            "--prompt",
+            "p",
+            "--max-turn",
+            "3",
+        ])
+        .output()
+    {
+        Ok(o) => o,
+        Err(e) => panic!("exec run: {e}"),
+    };
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("unknown flag '--max-turn'"),
+        "stderr: {stderr}"
+    );
+}
+
 #[tokio::test]
 async fn wave2_security_regressions_chunk_secrets_idempotency_lanec_and_goal_guards() {
     use srx_agent::{
