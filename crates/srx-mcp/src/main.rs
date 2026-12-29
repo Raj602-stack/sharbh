@@ -300,10 +300,18 @@ fn serve_app_control_stdio<B: AppControlBackend>(
         match method {
             "initialize" => {
                 let req_id = id.unwrap_or(0);
+                // MCP: echo the client's version when supported, else offer the latest.
+                let requested = val
+                    .get("params")
+                    .and_then(|p| p.get("protocolVersion"))
+                    .and_then(Value::as_str)
+                    .unwrap_or(MCP_PROTOCOL_VERSION_LATEST);
+                let negotiated = srx_kernel::mcp_wire::negotiate_mcp_protocol_version(requested)
+                    .unwrap_or(MCP_PROTOCOL_VERSION_LATEST);
                 write_ndjson_stdout(&JsonRpcResponse::ok(
                     req_id,
                     json!({
-                        "protocolVersion": MCP_PROTOCOL_VERSION_LATEST,
+                        "protocolVersion": negotiated,
                         "capabilities": { "tools": {} },
                         "serverInfo": {
                             "name": APP_CONTROL_SERVER_ID,

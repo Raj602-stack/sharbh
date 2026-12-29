@@ -301,6 +301,27 @@ fn cli_app_control_serves_ndjson_initialize_list_and_policy_gated_calls() {
         resps[0]["result"]["serverInfo"]["name"].as_str(),
         Some(APP_CONTROL_SERVER_ID)
     );
+    assert_eq!(
+        resps[0]["result"]["protocolVersion"].as_str(),
+        Some(srx_kernel::mcp_wire::MCP_PROTOCOL_VERSION_LATEST)
+    );
+
+    // initialize echoes a supported client protocolVersion and offers the latest otherwise.
+    let negotiated = run(
+        &[],
+        &[
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}),
+            json!({"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}),
+        ],
+    );
+    assert_eq!(
+        negotiated[0]["result"]["protocolVersion"].as_str(),
+        Some("2025-06-18")
+    );
+    assert_eq!(
+        negotiated[1]["result"]["protocolVersion"].as_str(),
+        Some(srx_kernel::mcp_wire::MCP_PROTOCOL_VERSION_LATEST)
+    );
     assert!(resps[1]["result"].is_object());
     assert_eq!(
         resps[2]["result"]["tools"].as_array().map(Vec::len),
