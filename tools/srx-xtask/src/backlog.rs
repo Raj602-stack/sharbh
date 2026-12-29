@@ -1403,14 +1403,40 @@ fn item_milestone(item: &PlanItem) -> Option<&str> {
     item.ext.get("milestone").and_then(ExtValue::as_str)
 }
 
+/// Orders a milestone like `v0.2.0` or `v0.1.0-alpha.1` by SemVer precedence.
+/// Wildcard parts such as the `x` in `v0.0.x` count as `0`.
+fn milestone_order_key(milestone: &str) -> ([u64; 3], (u8, u64)) {
+    let raw = milestone.trim().trim_start_matches('v');
+    if let Ok(v) = crate::release::parse_semver(raw) {
+        return (
+            [v.major, v.minor, v.patch],
+            crate::release::pre_rank(v.pre),
+        );
+    }
+    let core = raw.split('-').next().unwrap_or(raw);
+    let mut nums = [0u64; 3];
+    for (slot, part) in nums.iter_mut().zip(core.split('.')) {
+        *slot = part.parse().unwrap_or(0);
+    }
+    (nums, crate::release::pre_rank(None))
+}
+
+fn compare_milestones(a: Option<&str>, b: Option<&str>) -> std::cmp::Ordering {
+    match (a, b) {
+        (Some(x), Some(y)) => milestone_order_key(x)
+            .cmp(&milestone_order_key(y))
+            .then_with(|| x.cmp(y)),
+        // Items without a milestone sort last.
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
+    }
+}
+
 fn compare_priority_milestone_key(a: &PlanItem, b: &PlanItem) -> std::cmp::Ordering {
     priority_rank(&a.priority)
         .cmp(&priority_rank(&b.priority))
-        .then_with(|| {
-            item_milestone(a)
-                .unwrap_or("~")
-                .cmp(item_milestone(b).unwrap_or("~"))
-        })
+        .then_with(|| compare_milestones(item_milestone(a), item_milestone(b)))
         .then_with(|| a.key.cmp(&b.key))
 }
 
@@ -2030,5 +2056,40 @@ mod backlog_hardening_tests {
                 ch as u32
             );
         }
+    }
+
+    fn milestone_item(key: &str, milestone: &str) -> PlanItem {
+        let mut ext = BTreeMap::new();
+        ext.insert("milestone".to_owned(), ExtValue::Str(milestone.to_owned()));
+        PlanItem {
+            schema_version: 1,
+            id: key.to_owned(),
+            key: key.to_owned(),
+            kind: "task".to_owned(),
+            title: key.to_owned(),
+            status: "todo".to_owned(),
+            priority: "p1".to_owned(),
+            epic: None,
+            depends_on: Vec::new(),
+            labels: Vec::new(),
+            ext,
+            rel_path: format!("plan/{key}.md"),
+            abs_path: PathBuf::from(format!("plan/{key}.md")),
+            body: String::new(),
+        }
+    }
+
+    #[test]
+    fn milestones_sort_by_semver_not_text() {
+        let mut items = [
+            milestone_item("a", "v0.10.0"),
+            milestone_item("b", "v0.1.0"),
+            milestone_item("c", "v0.2.0"),
+            milestone_item("d", "v0.1.0-alpha.1"),
+            milestone_item("e", "v0.0.x"),
+        ];
+        items.sort_by(compare_priority_milestone_key);
+        let order: Vec<&str> = items.iter().map(|i| i.key.as_str()).collect();
+        assert_eq!(order, ["e", "d", "b", "c", "a"]);
     }
 }

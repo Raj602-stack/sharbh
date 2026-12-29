@@ -1777,7 +1777,7 @@ pub fn requires_working_code_gate(version: &SemVer) -> bool {
     version.pre.is_none() && (version.major > 0 || version.minor > 0)
 }
 
-fn pre_rank(pre: Option<(PreKind, u64)>) -> (u8, u64) {
+pub(crate) fn pre_rank(pre: Option<(PreKind, u64)>) -> (u8, u64) {
     match pre {
         Some((PreKind::Alpha, n)) => (0, n),
         Some((PreKind::Beta, n)) => (1, n),
