@@ -563,7 +563,7 @@ impl SharbhDesktopView {
             ("Editor: Inline Assistant Regenerate", "Regen", "refresh"),
             ("Editor: Inline Assistant Accept", "AI", "check"),
             ("Editor: Inline Assistant Reject", "AI", "x"),
-            ("Edit Prediction: Accept Next Word", "Tab", "check"),
+            ("Edit Prediction: Accept Next Word", "Alt+Right", "check"),
             ("Edit Prediction: Accept Next Line", "Alt+Down", "check"),
             (
                 "Edit Prediction: Toggle Mode (Subtle / Eager)",

@@ -2419,6 +2419,23 @@ fn approval_capsule_preempts_morph_popover_and_palette_opens_it() {
 }
 
 #[test]
+fn palette_prediction_hints_match_key_handlers() {
+    let mut view = SharbhDesktopView::new(None, false, ThemeId::SharbhDark, false);
+    view.open_palette();
+    let entries = view.filtered_palette_entries();
+    let hint_for = |label: &str| {
+        entries
+            .iter()
+            .find(|(l, _, _)| *l == label)
+            .map(|(_, hint, _)| hint.to_string())
+            .unwrap_or_else(|| panic!("{label} palette entry"))
+    };
+    assert_eq!(hint_for("Edit Prediction: Accept Full"), "Tab");
+    assert_eq!(hint_for("Edit Prediction: Accept Next Word"), "Alt+Right");
+    assert_eq!(hint_for("Debug: Pause"), "F6");
+}
+
+#[test]
 fn palette_morph_level_full_f4_selects_layered() {
     let mut view = SharbhDesktopView::new(None, false, ThemeId::SharbhDark, false);
     view.open_palette();
@@ -7310,11 +7327,12 @@ fn zed_phase23_ide_lsp_and_dap_keybindings() {
     assert!(view.handle_key_input_full("f11", None, false, false, true, false));
     assert_ne!(view.distraction_free, was_df);
 
-    // F9 toggles breakpoint outside Sublime keymap; F5/F10/F11/Shift+F11/Shift+F5 drive DAP when active.
+    // F9 toggles breakpoint outside Sublime keymap; F5/F6/F10/F11/Shift+F11/Shift+F5 drive DAP when active.
     assert!(view.handle_key_input_full("f9", None, false, false, false, false));
     assert!(!view.zed_dap.breakpoints().is_empty());
     view.zed_dap.active = true;
     assert!(view.handle_key_input_full("f5", None, false, false, false, false));
+    assert!(view.handle_key_input_full("f6", None, false, false, false, false));
     assert!(view.handle_key_input_full("f10", None, false, false, false, false));
     assert!(view.handle_key_input_full("f11", None, false, false, false, false));
     let df_before_step_out = view.distraction_free;

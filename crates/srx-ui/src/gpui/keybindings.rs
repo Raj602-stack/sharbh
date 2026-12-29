@@ -805,6 +805,11 @@ impl SharbhDesktopView {
                 self.apply_action_status(res);
                 return true;
             }
+            if !mod_primary && !shift && !alt && lower_key == "f6" {
+                let res = self.execute_palette_action("debug: pause");
+                self.apply_action_status(res);
+                return true;
+            }
             if (!mod_primary && !shift && !alt && lower_key == "f7")
                 || (!mod_primary && !shift && alt && lower_key == "f5")
             {
