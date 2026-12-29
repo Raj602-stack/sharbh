@@ -398,7 +398,7 @@ pub fn render_contain_index(
 <div class=\"eyebrow\">PROOF &amp; INTERACTIVE FUNNEL</div>\n\
 <h2>Verify Locally, Inspect Fidelity, and Run Interactive Labs</h2>\n\
 <p class=\"muted\">Run <code>srx demo --live --share-url --report ./proof/report.html --card ./proof/card.png</code> for an offline HTML audit report, or run <code>srx demo --lab org-mdm|optical|grammar</code> locally.</p>\n\
-<p class=\"btn-row\">{funnel_replay_btn}{funnel_studio_btn}<a class=\"btn\" href=\"{}\">Morph Fidelity Showcase (F0-F4)</a> <a class=\"btn\" href=\"{}\">Interactive Arcade Labs</a></p>\n\
+<p class=\"btn-row\">{funnel_replay_btn}{funnel_studio_btn}<a class=\"btn\" href=\"{}\">Morph Fidelity Showcase (F0-F5)</a> <a class=\"btn\" href=\"{}\">Interactive Arcade Labs</a></p>\n\
 </section>\n\
 <section class=\"card\" aria-label=\"PTC v0.2 Checkpoints and Outliner Proofs\">\n\
 <div class=\"eyebrow\"><span class=\"status-pill status-pill--info\">Build-Verified Trace &middot; Runs Locally via Cargo / CLI</span> &middot; 0 B JS &middot; 0 B WASM</div>\n\

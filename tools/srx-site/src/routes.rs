@@ -2608,7 +2608,7 @@ fn emit_showcase_route(
             ctx,
             "/showcase/",
             "Morph Fidelity Showcase",
-            "Interactive zero-JS showcase of Sharbh F0-F4 adaptive fidelity, Three-Zone Optical Graph, and uncapped VRR pacing.",
+            "Interactive zero-JS showcase of Sharbh F0-F5 adaptive fidelity, Three-Zone Optical Graph, and uncapped VRR pacing.",
             &body,
         ),
     );

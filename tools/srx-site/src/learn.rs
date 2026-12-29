@@ -780,7 +780,7 @@ pub fn render_play_hub(
 <div class=\"eyebrow\">{} AIRLOCKED RUST-WASM STUDIO &middot; 0 HZ IDLE</div>\n\
 <h2>Developer Proof Studio</h2>\n\
 <p class=\"muted\">Test tighten-only organization policy locks, inspect pure-Rust Alphanumeric QR V1&ndash;V12 frames, and read build-verified JSON grammar traces inside one SHA-256 SRI-pinned WASM island.</p>\n\
-<p class=\"btn-row\"><a class=\"btn btn-primary\" href=\"{}\">Open Developer Proof Studio {}</a> <a class=\"btn\" href=\"{}\">Attack vs. Contain</a>{replay_btn} <a class=\"btn\" href=\"{}\">Morph Fidelity Showcase (F0-F4)</a></p>\n\
+<p class=\"btn-row\"><a class=\"btn btn-primary\" href=\"{}\">Open Developer Proof Studio {}</a> <a class=\"btn\" href=\"{}\">Attack vs. Contain</a>{replay_btn} <a class=\"btn\" href=\"{}\">Morph Fidelity Showcase (F0-F5)</a></p>\n\
 </section>\n",
         icon("shield"),
         href("/learn/studio/"),
