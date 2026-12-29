@@ -552,3 +552,28 @@ fn hardening_snippet_modeline_multibuffer_and_undo_tree() {
     );
     assert_ne!(id_big, id_next);
 }
+
+#[test]
+fn vim_g_and_j_stop_on_the_last_real_line_and_1g_goes_to_line_one() {
+    let mut buf = RopeBuffer::from_str("a\nb\n");
+    let mut history = UndoTree::new();
+    let mut eng = DefaultModalEngine::new();
+    eng.set_mode(KeymapMode::Vim);
+
+    // `G` goes to the last real line ("b"), not past the final newline.
+    let mut cursors = MultiCursorState::new(CursorSelection::caret(CharOffset(0)));
+    eng.feed_keys(&keys("G"), &mut buf, &mut cursors, &mut history);
+    assert_eq!(cursors.selections[cursors.primary].head, CharOffset(2));
+
+    // `j` on the last real line stays there.
+    eng.feed_keys(&keys("j"), &mut buf, &mut cursors, &mut history);
+    assert_eq!(cursors.selections[cursors.primary].head, CharOffset(2));
+
+    // `1G` goes to the first line, not the last.
+    eng.feed_keys(&keys("1G"), &mut buf, &mut cursors, &mut history);
+    assert_eq!(cursors.selections[cursors.primary].head, CharOffset(0));
+
+    // A count past the end clamps to the last real line.
+    eng.feed_keys(&keys("9G"), &mut buf, &mut cursors, &mut history);
+    assert_eq!(cursors.selections[cursors.primary].head, CharOffset(2));
+}

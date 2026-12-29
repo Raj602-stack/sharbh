@@ -1045,7 +1045,12 @@ impl DefaultModalEngine {
         match key.key.as_str() {
             "h" | "j" | "k" | "l" | "w" | "W" | "b" | "B" | "e" | "E" | "0" | "^" | "$" | "G"
             | "%" | "{" | "}" | "n" | "N" | "*" | "#" | ";" | "," => {
-                let count = self.take_count();
+                // Bare `G` means the last line; pass 0 so it stays distinct from `1G`.
+                let count = if key.key == "G" && self.count_buf.is_none() {
+                    0
+                } else {
+                    self.take_count()
+                };
                 let text = Self::full_text(buf);
                 let cur = Self::primary_char(cursors, buf);
                 let (target, inclusive) = self.compute_vim_motion(&key.key, count, &text, cur, buf);
@@ -2039,10 +2044,11 @@ impl DefaultModalEngine {
             // `line_end_char` returns the `\n` index; an exclusive end keeps the newline.
             "$" => (line_end_char(text, cur), false),
             "G" => {
-                let target_line = if count > 1 {
-                    count - 1
+                let last_line = vim_line_count(text).saturating_sub(1);
+                let target_line = if count == 0 {
+                    last_line
                 } else {
-                    text.split('\n').count().saturating_sub(1)
+                    (count - 1).min(last_line)
                 };
                 (line_start_char(text, target_line), false)
             }
@@ -2503,11 +2509,18 @@ fn first_non_ws_char(text: &str, char_pos: usize) -> usize {
     i
 }
 
+/// Counts lines the way Vim does: a final `\n` ends the last line instead of starting a new one.
+fn vim_line_count(text: &str) -> usize {
+    let n = text.split('\n').count();
+    let n = if text.ends_with('\n') { n - 1 } else { n };
+    n.max(1)
+}
+
 fn move_vertical_char(text: &str, cur: usize, delta: isize) -> usize {
     let line = char_to_line(text, cur);
     let line_start = line_start_char(text, line);
     let col = cur.saturating_sub(line_start);
-    let total_lines = text.split('\n').count();
+    let total_lines = vim_line_count(text);
     let target_line = if delta >= 0 {
         line.saturating_add(delta as usize)
             .min(total_lines.saturating_sub(1))
