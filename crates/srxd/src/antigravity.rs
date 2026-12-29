@@ -3729,12 +3729,19 @@ pub fn is_schedule_due(rec: &LocalAutomationRecord, now_secs: u64) -> bool {
     let (_year, month, dom) = civil_from_days(days);
     // 1970-01-01 was Thursday (4); cron dow: 0 or 7 = Sunday.
     let dow = ((days + 4).rem_euclid(7)) as u32;
+    let dom_ok = cron_field_matches(fields[2], dom, 1, 31);
+    let dow_ok = cron_field_matches(fields[4], dow, 0, 7)
+        || (dow == 0 && cron_field_matches(fields[4], 7, 0, 7));
+    // Standard (Vixie/POSIX) cron: when both day fields are restricted, either one may match.
+    let day_ok = if fields[2].starts_with('*') || fields[4].starts_with('*') {
+        dom_ok && dow_ok
+    } else {
+        dom_ok || dow_ok
+    };
     cron_field_matches(fields[0], minute, 0, 59)
         && cron_field_matches(fields[1], hour, 0, 23)
-        && cron_field_matches(fields[2], dom, 1, 31)
         && cron_field_matches(fields[3], month, 1, 12)
-        && (cron_field_matches(fields[4], dow, 0, 7)
-            || (dow == 0 && cron_field_matches(fields[4], 7, 0, 7)))
+        && day_ok
 }
 
 /// Howard Hinnant's civil-from-days conversion (days since 1970-01-01 -> `(year, month, day)`).
@@ -3943,6 +3950,19 @@ mod tests {
         let mut already = cron_rec.clone();
         already.last_run_ns = Some((wed_1215 as i64) * 1_000_000_000);
         assert!(!is_schedule_due(&already, wed_1215)); // same minute already ran
+
+        // Restricted day-of-month and day-of-week match if either one matches (standard cron).
+        let mut either_day = cron_rec.clone();
+        either_day.cron_expr = "0 9 1 * 1".to_owned();
+        let mon_dec_07_0900 = 1_796_634_000u64; // 2026-12-07T09:00:00Z, Monday
+        assert!(is_schedule_due(&either_day, mon_dec_07_0900));
+        assert!(is_schedule_due(&either_day, mon_dec_07_0900 - 6 * 86_400)); // Tue Dec 1
+        assert!(!is_schedule_due(&either_day, mon_dec_07_0900 + 86_400)); // Tue Dec 8
+        // An unrestricted day-of-month still requires the day-of-week to match.
+        let mut weekly = cron_rec.clone();
+        weekly.cron_expr = "0 9 * * 1".to_owned();
+        assert!(is_schedule_due(&weekly, mon_dec_07_0900));
+        assert!(!is_schedule_due(&weekly, mon_dec_07_0900 + 86_400));
 
         let base = std::env::temp_dir().join(format!("srxd-tick-test-{}", uuid::Uuid::now_v7()));
         let ws_dir = base.join("ws");
