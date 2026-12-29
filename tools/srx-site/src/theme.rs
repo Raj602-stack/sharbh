@@ -201,7 +201,7 @@ pub fn community_theme_popover() -> String {
     let opts = community_theme_options_html();
     format!(
         "<div id=\"pal-popover\" class=\"pal-popover\" popover=\"auto\" aria-label=\"Color theme\">\n\
-<div class=\"pop-head\"><strong>Themes</strong><button type=\"button\" class=\"pop-close\" popovertarget=\"pal-popover\" popovertargetaction=\"hide\">Esc</button></div>\n\
+<div class=\"pop-head\"><strong>Themes</strong><button type=\"button\" class=\"pop-close\" popovertarget=\"pal-popover\" popovertargetaction=\"hide\">Esc<span class=\"sr-only\"> close</span></button></div>\n\
 <div class=\"pal-default-row\"><label class=\"pal-default-pill\" for=\"pal-default\">Default</label><span class=\"pal-meta\">Active: <strong class=\"pal-val\"></strong></span></div>\n\
 <div class=\"pal-grid\" role=\"group\" aria-label=\"Community themes\">{opts}</div>\n\
 </div>\n"
