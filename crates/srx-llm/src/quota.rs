@@ -1103,6 +1103,11 @@ impl QuotaTracker {
             snap.quota_reset_at_ns =
                 Some(add_ms_to_ns_capped(now_ns, clamped_ms, MAX_QUOTA_WINDOW_MS));
         }
+        // Let the local token count expire with its window; `expire_windows` clears
+        // `remaining_tokens` only when `reset_tokens_at_ns` passes.
+        if snap.remaining_tokens.is_some() && snap.reset_tokens_at_ns.is_none() {
+            snap.reset_tokens_at_ns = snap.quota_reset_at_ns;
+        }
         snap.source = match prev_source {
             Some(QuotaSource::OfficialHeader | QuotaSource::Reconciled) => QuotaSource::Reconciled,
             _ => QuotaSource::LocalLedger,

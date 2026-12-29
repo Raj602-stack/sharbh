@@ -3,9 +3,9 @@
 use async_trait::async_trait;
 use srx_llm::{
     AccountHandle, AuthKind, BlobDigest, CredentialPool, LlmError, MAX_ROTATION_LEDGER,
-    PoolSyncSink, PoolSyncUpdate, QuarantineState, QuotaPolicy, QuotaSource, QuotaTracker,
-    QuotaWindowKind, RotationStrategy, RotationTrigger, StickyCredentialPool, TokenRefresher,
-    TrustRing, account_fingerprint, canonical_account_id, scrub_handle_label,
+    PoolSyncSink, PoolSyncUpdate, QuarantineState, QuotaDecision, QuotaPolicy, QuotaSource,
+    QuotaTracker, QuotaWindowKind, RotationStrategy, RotationTrigger, StickyCredentialPool,
+    TokenRefresher, TrustRing, account_fingerprint, canonical_account_id, scrub_handle_label,
 };
 use srx_proto::ContentDigest;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -113,6 +113,41 @@ fn quota_tracker_preserves_31d_windows_provenance_fallbacks_and_staleness() {
         .unwrap_or_else(|| panic!("expected expired snapshot"));
     assert_eq!(expired.quota_reset_at_ns, None);
     assert_eq!(expired.limit_kind, None);
+}
+
+#[test]
+fn local_usage_token_quota_recovers_after_its_window() {
+    let start = 1_000_000_000_000i64;
+    let clock = Arc::new(AtomicI64::new(start));
+    let clock_fn = Arc::clone(&clock);
+    let tracker = QuotaTracker::with_clock(
+        QuotaPolicy::default(),
+        Arc::new(move || clock_fn.load(Ordering::SeqCst)),
+    );
+    let key = "anthropic:acct02";
+    let thirty_days_ms = 30 * 86_400_000u64;
+
+    // Exhaust the local 30 d token budget.
+    tracker.record_local_usage_at(
+        key,
+        100_000,
+        QuotaWindowKind::Rolling30d,
+        Some(100_000),
+        thirty_days_ms,
+        start,
+    );
+    assert!(matches!(tracker.evaluate(key), QuotaDecision::Fallback { .. }));
+
+    // After the window ends, the stale local count clears and the key is allowed again.
+    clock.store(
+        start + (thirty_days_ms as i64) * 1_000_000 + 1,
+        Ordering::SeqCst,
+    );
+    assert_eq!(tracker.evaluate(key), QuotaDecision::Allow);
+    let snap = tracker
+        .snapshot(key)
+        .unwrap_or_else(|| panic!("expected snapshot"));
+    assert_eq!(snap.remaining_tokens, None);
 }
 
 #[tokio::test]
