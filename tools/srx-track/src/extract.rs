@@ -1373,7 +1373,8 @@ pub fn linkify_bare_arxiv(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut i = 0;
     while i < bytes.len() {
-        if i + 10 <= bytes.len()
+        // The pattern reads bytes i..=i + 8, so 9 bytes are enough (old `YYMM.NNNN` IDs).
+        if i + 9 <= bytes.len()
             && bytes[i].is_ascii_digit()
             && bytes[i + 1].is_ascii_digit()
             && bytes[i + 2].is_ascii_digit()
@@ -1400,8 +1401,11 @@ pub fn linkify_bare_arxiv(s: &str) -> String {
                     ver_end = k;
                 }
             }
+            // Allow a sentence-ending `.`; a `.` before a digit continues a longer number.
             let next_ok = ver_end == bytes.len()
-                || (!bytes[ver_end].is_ascii_alphanumeric() && bytes[ver_end] != b'.');
+                || (!bytes[ver_end].is_ascii_alphanumeric()
+                    && (bytes[ver_end] != b'.'
+                        || bytes.get(ver_end + 1).is_none_or(|b| !b.is_ascii_digit())));
             if prev_ok && next_ok && (digits_after == 4 || digits_after == 5) {
                 let id = &s[i..ver_end];
                 out.push('[');

@@ -114,6 +114,19 @@ fn bare_arxiv_linkifier() {
     );
     let already = "See [2409.14252v1](https://arxiv.org/abs/2409.14252v1) now.";
     assert_eq!(linkify_bare_arxiv(already), already);
+
+    // An ID at the end of a sentence is linked; the period stays outside the link.
+    assert_eq!(
+        linkify_bare_arxiv("Based on 2409.14252."),
+        "Based on [2409.14252](https://arxiv.org/abs/2409.14252)."
+    );
+    // A dot followed by a digit is part of a longer number, not an ID boundary.
+    assert_eq!(linkify_bare_arxiv("v 2409.14252.7"), "v 2409.14252.7");
+    // A 4-digit old-style ID at the very end of the text is linked.
+    assert_eq!(
+        linkify_bare_arxiv("See 0704.0001"),
+        "See [0704.0001](https://arxiv.org/abs/0704.0001)"
+    );
 }
 
 #[test]
