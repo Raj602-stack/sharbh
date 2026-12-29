@@ -860,11 +860,11 @@ pub fn render_notes_page_full(
     }
     body.push_str(&format!(
         "<form method=\"get\" action=\"/notes\">\
-<input type=\"text\" name=\"q\" value=\"{}\" placeholder=\"Filter notes...\">\
-<input type=\"text\" name=\"ns\" value=\"{}\" placeholder=\"Namespace prefix\">\
+<input type=\"text\" name=\"q\" aria-label=\"Filter notes\" value=\"{}\" placeholder=\"Filter notes...\">\
+<input type=\"text\" name=\"ns\" aria-label=\"Namespace prefix\" value=\"{}\" placeholder=\"Namespace prefix\">\
 <button type=\"submit\">Filter</button></form>\
 <form method=\"get\" action=\"/outliner\">\
-<input type=\"text\" name=\"path\" placeholder=\"pages/new-note.md\">\
+<input type=\"text\" name=\"path\" aria-label=\"Page path\" placeholder=\"pages/new-note.md\">\
 <button type=\"submit\">Open / Create</button></form>",
         html_escape(query),
         html_escape(namespace)
@@ -875,7 +875,7 @@ pub fn render_notes_page_full(
         body.push_str(&format!(
             "<form method=\"post\" action=\"/outliner/page/create\">\
 <input type=\"hidden\" name=\"session_token\" value=\"{}\">\
-<input type=\"text\" name=\"title\" placeholder=\"New page title (e.g. Project/Spec)\">\
+<input type=\"text\" name=\"title\" aria-label=\"New page title\" placeholder=\"New page title (e.g. Project/Spec)\">\
 <button type=\"submit\">Create Page</button></form>",
             html_escape(tok)
         ));
@@ -1115,8 +1115,8 @@ pub fn render_outliner_blocks_html(
 <input type=\"hidden\" name=\"session_token\" value=\"{}\">\
 <input type=\"hidden\" name=\"rel_path\" value=\"{}\">\
 <input type=\"hidden\" name=\"expected_blake3\" value=\"{}\">\
-<input type=\"text\" name=\"key\" placeholder=\"alias / tags / public\">\
-<input type=\"text\" name=\"value\" placeholder=\"value (blank deletes)\">\
+<input type=\"text\" name=\"key\" aria-label=\"Property key\" placeholder=\"alias / tags / public\">\
+<input type=\"text\" name=\"value\" aria-label=\"Property value\" placeholder=\"value (blank deletes)\">\
 <button type=\"submit\">Set Page Prop</button></form>",
             html_escape(tok),
             html_escape(rel_path),
@@ -1333,7 +1333,7 @@ pub fn render_outliner_blocks_html(
 <input type=\"hidden\" name=\"rel_path\" value=\"{}\">\
 <input type=\"hidden\" name=\"expected_blake3\" value=\"{}\">\
 <input type=\"hidden\" name=\"block_idx\" value=\"{idx}\">\
-<input type=\"text\" name=\"body\" value=\"{}\">\
+<input type=\"text\" name=\"body\" aria-label=\"Block text\" value=\"{}\">\
 <button type=\"submit\">Save</button></form></details>",
                     html_escape(tok),
                     html_escape(rel_path),
@@ -1347,17 +1347,17 @@ pub fn render_outliner_blocks_html(
 <input type=\"hidden\" name=\"rel_path\" value=\"{}\">\
 <input type=\"hidden\" name=\"expected_blake3\" value=\"{}\">\
 <input type=\"hidden\" name=\"block_idx\" value=\"{idx}\">\
-<select name=\"kind\"><option value=\"scheduled\">SCHEDULED</option><option value=\"deadline\">DEADLINE</option></select>\
-<input type=\"text\" name=\"date\" placeholder=\"YYYY-MM-DD (empty clears)\">\
-<input type=\"text\" name=\"repeater\" placeholder=\"+1w\">\
+<select name=\"kind\" aria-label=\"Date type\"><option value=\"scheduled\">SCHEDULED</option><option value=\"deadline\">DEADLINE</option></select>\
+<input type=\"text\" name=\"date\" aria-label=\"Date\" placeholder=\"YYYY-MM-DD (empty clears)\">\
+<input type=\"text\" name=\"repeater\" aria-label=\"Repeat interval\" placeholder=\"+1w\">\
 <button type=\"submit\">Set</button></form></details>\
  <details><summary>Prop</summary><form method=\"post\" action=\"/outliner/block/property\">\
 <input type=\"hidden\" name=\"session_token\" value=\"{}\">\
 <input type=\"hidden\" name=\"rel_path\" value=\"{}\">\
 <input type=\"hidden\" name=\"expected_blake3\" value=\"{}\">\
 <input type=\"hidden\" name=\"block_idx\" value=\"{idx}\">\
-<input type=\"text\" name=\"key\" placeholder=\"key\">\
-<input type=\"text\" name=\"value\" placeholder=\"value (empty deletes)\">\
+<input type=\"text\" name=\"key\" aria-label=\"Property key\" placeholder=\"key\">\
+<input type=\"text\" name=\"value\" aria-label=\"Property value\" placeholder=\"value (empty deletes)\">\
 <button type=\"submit\">Save</button></form></details>",
                 html_escape(tok),
                 html_escape(rel_path),
@@ -1577,7 +1577,7 @@ pub fn render_journal_page_full(
 <input type=\"hidden\" name=\"session_token\" value=\"{}\">\
 <input type=\"hidden\" name=\"rel_path\" value=\"{}\">\
 <input type=\"hidden\" name=\"expected_blake3\" value=\"{}\">\
-<input type=\"text\" name=\"new_title\" placeholder=\"New page title\">\
+<input type=\"text\" name=\"new_title\" aria-label=\"New page title\" placeholder=\"New page title\">\
 <button type=\"submit\">Rename</button></form></details>",
                 html_escape(tok),
                 html_escape(rel_path),
@@ -1588,7 +1588,7 @@ pub fn render_journal_page_full(
             "<form method=\"post\" action=\"/outliner/journal/append\">\
 <input type=\"hidden\" name=\"session_token\" value=\"{}\">\
 <input type=\"hidden\" name=\"rel_path\" value=\"{}\">\
-<input type=\"text\" name=\"text\" placeholder=\"Quick capture bullet...\">\
+<input type=\"text\" name=\"text\" aria-label=\"Quick capture text\" placeholder=\"Quick capture bullet...\">\
 <button type=\"submit\">Append Bullet</button></form>",
             html_escape(tok),
             html_escape(rel_path)
@@ -1599,7 +1599,7 @@ pub fn render_journal_page_full(
 <input type=\"hidden\" name=\"session_token\" value=\"{}\">\
 <input type=\"hidden\" name=\"rel_path\" value=\"{}\">\
 <input type=\"hidden\" name=\"expected_blake3\" value=\"{}\">\
-<select name=\"template\">",
+<select name=\"template\" aria-label=\"Template\">",
                 html_escape(tok),
                 html_escape(rel_path),
                 html_escape(&blake3_hex)
@@ -1670,7 +1670,7 @@ pub fn render_agenda_page(query: &GraphQueryResp) -> String {
 /// Renders the `0 B JS` SSR `/agenda` view with an editable query form and clickable note links.
 pub fn render_agenda_page_with_query(query_expr: &str, query: &GraphQueryResp) -> String {
     let mut body = format!(
-        "<h1>Agenda</h1><form method=\"get\" action=\"/agenda\"><input type=\"text\" name=\"q\" value=\"{}\" placeholder=\"(task TODO)\"><button type=\"submit\">Run Agenda</button></form>",
+        "<h1>Agenda</h1><form method=\"get\" action=\"/agenda\"><input type=\"text\" name=\"q\" aria-label=\"Agenda query\" value=\"{}\" placeholder=\"(task TODO)\"><button type=\"submit\">Run Agenda</button></form>",
         html_escape(query_expr)
     );
     if let Some(diag) = &query.diagnostic {
@@ -1751,7 +1751,7 @@ pub fn render_outliner_editor_page(
 <input type=\"hidden\" name=\"rel_path\" value=\"{}\">\
 <input type=\"hidden\" name=\"expected_blake3\" value=\"{}\">\
 <input type=\"hidden\" name=\"expected_len\" value=\"{}\">\
-<textarea name=\"markdown\" rows=\"20\" cols=\"80\">{}</textarea><br>\
+<textarea name=\"markdown\" aria-label=\"Page Markdown\" rows=\"20\" cols=\"80\">{}</textarea><br>\
 <button type=\"submit\">Save Note</button></form>",
             html_escape(tok),
             html_escape(rel_path),
@@ -1878,7 +1878,7 @@ pub fn render_datalog_page(
     resp: Option<&srx_proto::GraphDatalogQueryResp>,
 ) -> String {
     let mut body = format!(
-        "<h1>Datalog Query</h1><form method=\"get\" action=\"/datalog\"><input type=\"text\" name=\"q\" value=\"{}\" placeholder=\"Datalog query\"><button type=\"submit\">Run Datalog</button></form>",
+        "<h1>Datalog Query</h1><form method=\"get\" action=\"/datalog\"><input type=\"text\" name=\"q\" aria-label=\"Datalog query\" value=\"{}\" placeholder=\"Datalog query\"><button type=\"submit\">Run Datalog</button></form>",
         html_escape(query_expr)
     );
     if let Some(r) = resp {
@@ -1939,7 +1939,7 @@ pub fn render_whiteboard_page_interactive(
     is_operator: bool,
 ) -> String {
     let mut body = format!(
-        "<h1>Whiteboard: {}</h1><form method=\"get\" action=\"/whiteboard\"><input type=\"text\" name=\"slug\" value=\"{}\" placeholder=\"whiteboard slug\"><button type=\"submit\">Load Board</button></form>",
+        "<h1>Whiteboard: {}</h1><form method=\"get\" action=\"/whiteboard\"><input type=\"text\" name=\"slug\" aria-label=\"Whiteboard slug\" value=\"{}\" placeholder=\"whiteboard slug\"><button type=\"submit\">Load Board</button></form>",
         html_escape(slug),
         html_escape(slug)
     );
@@ -1954,9 +1954,9 @@ pub fn render_whiteboard_page_interactive(
 <input type=\"hidden\" name=\"session_token\" value=\"{}\">\
 <input type=\"hidden\" name=\"slug\" value=\"{}\">\
 <input type=\"hidden\" name=\"expected_blake3\" value=\"{}\">\
-<select name=\"kind\"><option value=\"rect\">rect</option><option value=\"text\">text</option><option value=\"page_embed\">page_embed</option><option value=\"block_embed\">block_embed</option></select>\
-<input type=\"text\" name=\"label\" placeholder=\"Shape label\">\
-<input type=\"text\" name=\"target\" placeholder=\"Optional target\">\
+<select name=\"kind\" aria-label=\"Shape kind\"><option value=\"rect\">rect</option><option value=\"text\">text</option><option value=\"page_embed\">page_embed</option><option value=\"block_embed\">block_embed</option></select>\
+<input type=\"text\" name=\"label\" aria-label=\"Shape label\" placeholder=\"Shape label\">\
+<input type=\"text\" name=\"target\" aria-label=\"Shape target\" placeholder=\"Optional target\">\
 <button type=\"submit\">Add Shape</button></form>",
             html_escape(tok),
             html_escape(slug),
@@ -2043,7 +2043,7 @@ pub fn render_pdf_notes_page_interactive(
     is_operator: bool,
 ) -> String {
     let mut body = format!(
-        "<h1>PDF Notes: {}</h1><p>Source PDF read-only (annotations stored in sidecar YAML).</p><form method=\"get\" action=\"/pdf\"><input type=\"text\" name=\"stem\" value=\"{}\" placeholder=\"pdf stem\"><button type=\"submit\">Load PDF Notes</button></form>",
+        "<h1>PDF Notes: {}</h1><p>Source PDF read-only (annotations stored in sidecar YAML).</p><form method=\"get\" action=\"/pdf\"><input type=\"text\" name=\"stem\" aria-label=\"PDF name\" value=\"{}\" placeholder=\"pdf stem\"><button type=\"submit\">Load PDF Notes</button></form>",
         html_escape(stem),
         html_escape(stem)
     );
@@ -2058,9 +2058,9 @@ pub fn render_pdf_notes_page_interactive(
 <input type=\"hidden\" name=\"session_token\" value=\"{}\">\
 <input type=\"hidden\" name=\"stem\" value=\"{}\">\
 <input type=\"hidden\" name=\"expected_blake3\" value=\"{}\">\
-<input type=\"number\" name=\"page\" value=\"1\" min=\"1\">\
-<select name=\"kind\"><option value=\"highlight\">highlight</option><option value=\"sticky_note\">sticky_note</option><option value=\"ink_stroke\">ink_stroke</option></select>\
-<input type=\"text\" name=\"note\" placeholder=\"Annotation note\">\
+<input type=\"number\" name=\"page\" aria-label=\"PDF page\" value=\"1\" min=\"1\">\
+<select name=\"kind\" aria-label=\"Annotation kind\"><option value=\"highlight\">highlight</option><option value=\"sticky_note\">sticky_note</option><option value=\"ink_stroke\">ink_stroke</option></select>\
+<input type=\"text\" name=\"note\" aria-label=\"Annotation note\" placeholder=\"Annotation note\">\
 <button type=\"submit\">Add Annotation</button></form>",
             html_escape(tok),
             html_escape(stem),
@@ -2201,6 +2201,9 @@ mod tests {
         assert!(notes.contains("href=\"/assets/app.css\""));
         assert!(notes.contains("href=\"/assets/theme/sharbh/dark/std.css\""));
         assert!(notes.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+        // Placeholder-only fields carry an accessible name.
+        assert!(notes.contains("name=\"q\" aria-label=\"Filter notes\""));
+        assert!(notes.contains("name=\"path\" aria-label=\"Page path\""));
 
         let journal = render_journal_page("journals/today.md", "- <img src=x onerror=1>", None);
         assert_zero_js_zero_storage(&journal);
@@ -2225,6 +2228,7 @@ mod tests {
         });
         assert_zero_js_zero_storage(&agenda);
         assert!(agenda.contains("Ship &lt;b&gt;web&lt;/b&gt;"));
+        assert!(agenda.contains("name=\"q\" aria-label=\"Agenda query\""));
 
         let neighbors = render_neighbors_page(&NeighborTreeModel {
             center_slug: "alpha".to_owned(),

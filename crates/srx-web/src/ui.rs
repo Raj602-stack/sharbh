@@ -4744,7 +4744,7 @@ pub fn render_workspace_page_for_view(view: &WorkspaceView<'_>, active_view: &st
 <input type=\"hidden\" name=\"session_token\" value=\"{tok}\">\
 <input type=\"hidden\" name=\"dir\" value=\"{cur_dir_esc}\">\
 <div class=\"search-form\">\
-<input type=\"text\" name=\"query\" value=\"{search_q_esc}\" placeholder=\"Search workspace...\">\
+<input type=\"text\" name=\"query\" aria-label=\"Search workspace\" value=\"{search_q_esc}\" placeholder=\"Search workspace...\">\
 <button class=\"btn\" type=\"submit\">Search</button>\
 </div>\
 <label class=\"scope-chk\"><input type=\"checkbox\" name=\"scope_dir\" value=\"1\"{scope_chk}> Scope to current folder ({scope_esc})</label>\
