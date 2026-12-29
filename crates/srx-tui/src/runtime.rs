@@ -1023,7 +1023,9 @@ pub fn handle_key_event(
                 }
                 return TuiLoopAction::Continue;
             }
-            (KeyCode::Char('d'), mods) if mods.contains(KeyModifiers::CONTROL) => {
+            (KeyCode::Char('d'), mods)
+                if mods.contains(KeyModifiers::CONTROL) && !mods.contains(KeyModifiers::SHIFT) =>
+            {
                 let _ = app.editor.add_next_occurrence();
                 return TuiLoopAction::Continue;
             }
