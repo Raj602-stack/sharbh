@@ -240,13 +240,14 @@ impl DocState {
         if let Some(target_id) = op.inverse_of {
             // Compensating inverse op suppresses the target op even on delayed replay.
             self.blocked_ops.insert(target_id);
-            self.ops.remove(&target_id);
-            if self
-                .latest
-                .get(&op.key)
-                .is_some_and(|cur| cur.op_id == target_id)
+            // Recompute the target op key, which can differ from the inverse op key.
+            if let Some(target) = self.ops.remove(&target_id)
+                && self
+                    .latest
+                    .get(&target.key)
+                    .is_some_and(|cur| cur.op_id == target_id)
             {
-                self.recompute_key(&op.key);
+                self.recompute_key(&target.key);
             }
         }
         if self.undo_barrier_lamport > 0

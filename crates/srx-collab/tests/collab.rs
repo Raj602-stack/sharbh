@@ -127,6 +127,43 @@ fn col_01_four_peer_crdt_convergence_and_pins_movable_list()
 }
 
 #[test]
+fn crdt_inverse_op_with_other_key_converges_in_any_order() -> Result<(), Box<dyn std::error::Error>>
+{
+    let target = CrdtOp {
+        op_id: [1; 32],
+        lamport: 1,
+        peer_id: [7; 32],
+        key: "x".to_owned(),
+        value: Some("1".to_owned()),
+        inverse_of: None,
+        deleted: false,
+    };
+    let inverse = CrdtOp {
+        op_id: [2; 32],
+        lamport: 2,
+        peer_id: [7; 32],
+        key: "y".to_owned(),
+        value: None,
+        inverse_of: Some([1; 32]),
+        deleted: true,
+    };
+
+    let forward = LocalCrdtStore::new();
+    forward.doc_open("d")?;
+    forward.apply_op("d", target.clone())?;
+    forward.apply_op("d", inverse.clone())?;
+
+    let reversed = LocalCrdtStore::new();
+    reversed.doc_open("d")?;
+    reversed.apply_op("d", inverse)?;
+    reversed.apply_op("d", target)?;
+
+    assert_eq!(forward.snapshot_map("d")?, reversed.snapshot_map("d")?);
+    assert!(!forward.snapshot_map("d")?.contains_key("x"));
+    Ok(())
+}
+
+#[test]
 fn clb_01_undo_barrier_and_compensating_op_prevent_resurrection()
 -> Result<(), Box<dyn std::error::Error>> {
     let store = LocalCrdtStore::new();
