@@ -3742,7 +3742,9 @@ fn angel_investor_funnel_cross_links_on_website_and_docs() {
     let web_index = fs::read_to_string(web_out.join("index.html"))
         .unwrap_or_else(|e| panic!("read index.html: {e}"));
     assert!(
-        web_index.contains("href=\"https://tantrh.com/investors/\" rel=\"noopener noreferrer\"")
+        web_index.contains(
+            "href=\"https://tantrh.com/investors/\" rel=\"noopener noreferrer\" target=\"_blank\""
+        )
     );
     assert!(!web_index.contains("href=\"/investors/\""));
     assert!(web_index.contains("<meta name=\"color-scheme\" content=\"light dark\">"));

@@ -588,28 +588,28 @@ fn page_shell_with_meta(
     if target == SiteTarget::Website {
         mobile_links.push_str(&format!(
             "<a href=\"{}\">Brand</a>\
-<a href=\"https://tantrh.com/investors/\" rel=\"noopener noreferrer\">Investors</a>\
-<a href=\"https://market.sharbh.dev/\" rel=\"noopener noreferrer\">Market</a>\
-<a href=\"https://hub.sharbh.dev/\" rel=\"noopener noreferrer\">Sharbh Hub</a>",
+<a href=\"https://tantrh.com/investors/\" rel=\"noopener noreferrer\" target=\"_blank\">Investors</a>\
+<a href=\"https://market.sharbh.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Market</a>\
+<a href=\"https://hub.sharbh.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Sharbh Hub</a>",
             html_escape(&resolver.href("/brand/")),
         ));
         if !pre_ga {
             mobile_links.push_str(
-                "<a href=\"https://app.sharbh.dev/\" rel=\"noopener noreferrer\">Sharbh App</a>",
+                "<a href=\"https://app.sharbh.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Sharbh App</a>",
             );
         }
     } else {
         mobile_links.push_str(
-            "<a href=\"https://tantrh.com/investors/\" rel=\"noopener noreferrer\">Investors</a>",
+            "<a href=\"https://tantrh.com/investors/\" rel=\"noopener noreferrer\" target=\"_blank\">Investors</a>",
         );
     }
     mobile_links.push_str(
-        "<a href=\"https://prangri.dev/\" rel=\"noopener noreferrer\">Prangri (GUI)</a>\
-<a href=\"https://shulni.dev/\" rel=\"noopener noreferrer\">Shulni</a>\
-<a href=\"https://mandrh.dev/\" rel=\"noopener noreferrer\">Mandrh (OS)</a>",
+        "<a href=\"https://prangri.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Prangri (GUI)</a>\
+<a href=\"https://shulni.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Shulni</a>\
+<a href=\"https://mandrh.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Mandrh (OS)</a>",
     );
     mobile_links.push_str(
-        "<a href=\"https://github.com/Tantrh/sharbh\" rel=\"noopener noreferrer\">GitHub Source</a>",
+        "<a href=\"https://github.com/Tantrh/sharbh\" rel=\"noopener noreferrer\" target=\"_blank\">GitHub Source</a>",
     );
 
     let csp_meta = if target == SiteTarget::GhPages {
@@ -827,7 +827,7 @@ fn page_shell_with_meta(
         ),
         SiteTarget::GhPages => String::new(),
     };
-    let footer_investors_li = "<li><a href=\"https://tantrh.com/investors/\" rel=\"noopener noreferrer\">Investors</a></li>";
+    let footer_investors_li = "<li><a href=\"https://tantrh.com/investors/\" rel=\"noopener noreferrer\" target=\"_blank\">Investors</a></li>";
     let footer_html = if meta.compact_footer {
         let index_href = match target {
             SiteTarget::Website => ("/tools/", "Tool Explorer"),
@@ -836,7 +836,7 @@ fn page_shell_with_meta(
         format!(
             "<footer class=\"site-footer\"><div class=\"footer-bottom\"><div class=\"footer-inner\">\
 <span><strong>SHARBH</strong> v{} &middot; <code>{}</code> &middot; Apache-2.0 License</span>\
-<span class=\"nowrap\"><a href=\"{}\">{}</a> &middot; <a href=\"{}\">Docs</a> &middot; <a href=\"https://sharbh.dev/\">sharbh.dev</a> &middot; <a href=\"https://prangri.dev/\" rel=\"noopener noreferrer\">Prangri</a> &middot; <a href=\"https://shulni.dev/\" rel=\"noopener noreferrer\">Shulni</a> &middot; <a href=\"https://mandrh.dev/\" rel=\"noopener noreferrer\">Mandrh</a></span>\
+<span class=\"nowrap\"><a href=\"{}\">{}</a> &middot; <a href=\"{}\">Docs</a> &middot; <a href=\"https://sharbh.dev/\">sharbh.dev</a> &middot; <a href=\"https://prangri.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Prangri</a> &middot; <a href=\"https://shulni.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Shulni</a> &middot; <a href=\"https://mandrh.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Mandrh</a></span>\
 </div></div></footer>\n",
             html_escape(&data.facts.version),
             html_escape(&short_sha),
@@ -873,16 +873,16 @@ fn page_shell_with_meta(
 <li><a href=\"{footer_downloads}\">Downloads</a></li>\
 </ul></div>\
 <div class=\"footer-col\"><h4>Tantrh</h4><ul>\
-<li><a href=\"https://tantrh.com/\" rel=\"noopener noreferrer\">Built by Tantrh</a></li>\
-<li><a href=\"https://tantrh.com/security/\" rel=\"noopener noreferrer\">Security &amp; Trust</a></li>\
+<li><a href=\"https://tantrh.com/\" rel=\"noopener noreferrer\" target=\"_blank\">Built by Tantrh</a></li>\
+<li><a href=\"https://tantrh.com/security/\" rel=\"noopener noreferrer\" target=\"_blank\">Security &amp; Trust</a></li>\
 {footer_labs_li}\
 {footer_investors_li}\
-<li><a href=\"https://hub.sharbh.dev/\" rel=\"noopener noreferrer\">Sharbh Hub</a></li>\
-<li><a href=\"https://market.sharbh.dev/\" rel=\"noopener noreferrer\">Sharbh Marketplace</a></li>\
-<li><a href=\"https://prangri.dev/\" rel=\"noopener noreferrer\">Prangri</a></li>\
-<li><a href=\"https://shulni.dev/\" rel=\"noopener noreferrer\">Shulni</a></li>\
-<li><a href=\"https://mandrh.dev/\" rel=\"noopener noreferrer\">Mandrh (OS)</a></li>\
-<li><a href=\"https://github.com/Tantrh/sharbh\" rel=\"noopener noreferrer\">GitHub Source</a></li>\
+<li><a href=\"https://hub.sharbh.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Sharbh Hub</a></li>\
+<li><a href=\"https://market.sharbh.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Sharbh Marketplace</a></li>\
+<li><a href=\"https://prangri.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Prangri</a></li>\
+<li><a href=\"https://shulni.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Shulni</a></li>\
+<li><a href=\"https://mandrh.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">Mandrh (OS)</a></li>\
+<li><a href=\"https://github.com/Tantrh/sharbh\" rel=\"noopener noreferrer\" target=\"_blank\">GitHub Source</a></li>\
 <li><a href=\"{}\">llms.txt</a></li>\
 <li><a href=\"{}\">RSS Changelog</a></li>\
 <li><a href=\"{}\">build-manifest.json</a></li>\
@@ -1135,7 +1135,7 @@ fn render_workspace_verify_panel() -> &'static str {
 <span class=\"tc-line tc-warn\">  !context.hasVerifiedTier3Override };</span>\
 <span class=\"tc-line tc-ok\">[VERIFIED] Static excerpt from main — clone and run locally.</span>\
 </div>\
-<div class=\"term-controls\"><span>srx &middot; main &middot; 3 worktrees &middot; fail-closed</span><span class=\"btn-row\"><button type=\"button\" class=\"btn btn-sm\" popovertarget=\"pop-cedar-proof\">Inspect Policy Proof</button><a href=\"https://github.com/Tantrh/sharbh/blob/main/crates/srx-policy/policies/baseline.cedar\" rel=\"noopener noreferrer\">baseline.cedar</a></span></div>\
+<div class=\"term-controls\"><span>srx &middot; main &middot; 3 worktrees &middot; fail-closed</span><span class=\"btn-row\"><button type=\"button\" class=\"btn btn-sm\" popovertarget=\"pop-cedar-proof\">Inspect Policy Proof</button><a href=\"https://github.com/Tantrh/sharbh/blob/main/crates/srx-policy/policies/baseline.cedar\" rel=\"noopener noreferrer\" target=\"_blank\">baseline.cedar</a></span></div>\
 <div id=\"pop-cedar-proof\" class=\"proof-popover\" popover>\
 <div class=\"pop-head\"><strong>How Cedar Blocks Agent Mistakes</strong><button type=\"button\" class=\"pop-close\" popovertarget=\"pop-cedar-proof\" popovertargetaction=\"hide\">Esc</button></div>\
 <p>Every shell command, file write, and network call passes through a default-deny policy gate before spawn. A single <code>forbid</code> rule overrides all <code>permit</code> rules, so autonomous runs cannot escalate outside their isolated worktree.</p>\
@@ -1395,7 +1395,7 @@ fn render_policy_studio_page(data: &SiteData, resolver: &UrlResolver) -> String 
 </p>\n\
 <aside class=\"card\" aria-label=\"Act-2 Labs federated studios\">\n\
 <div class=\"eyebrow\">ACT-2 LABS (&le; 10%) &middot; TRACK A ZERO-DEPENDENCY INDEPENDENCE (ADR-0009)</div>\n\
-<p class=\"muted\">Sharbh Track A stays permanently in pure Rust with zero Cargo edges to Track B. Explore optional federated studios separately: <a href=\"https://shulni.dev/learn/studio/\" rel=\"noopener noreferrer\">Shulni Compiler Studio</a> (<code>Real Compiler Front-End &middot; SMT Proof Runs Locally</code>) &middot; <a href=\"https://prangri.dev/play/studio/\" rel=\"noopener noreferrer\">Prangri SBC Studio</a> (<code>Real Software Framebuffer &middot; OS Bridges Run Locally</code>) &middot; <a href=\"https://mandrh.dev/play/studio/\" rel=\"noopener noreferrer\">Mandrh Compartment Studio</a> (<code>Real #![no_std] Capability Simulator &middot; Hardware UKI Runs Locally</code>).</p>\n\
+<p class=\"muted\">Sharbh Track A stays permanently in pure Rust with zero Cargo edges to Track B. Explore optional federated studios separately: <a href=\"https://shulni.dev/learn/studio/\" rel=\"noopener noreferrer\" target=\"_blank\">Shulni Compiler Studio</a> (<code>Real Compiler Front-End &middot; SMT Proof Runs Locally</code>) &middot; <a href=\"https://prangri.dev/play/studio/\" rel=\"noopener noreferrer\" target=\"_blank\">Prangri SBC Studio</a> (<code>Real Software Framebuffer &middot; OS Bridges Run Locally</code>) &middot; <a href=\"https://mandrh.dev/play/studio/\" rel=\"noopener noreferrer\" target=\"_blank\">Mandrh Compartment Studio</a> (<code>Real #![no_std] Capability Simulator &middot; Hardware UKI Runs Locally</code>).</p>\n\
 </aside>\n",
         html_escape(&resolver.href("/")),
         html_escape(&resolver.href("/learn/")),
@@ -2254,7 +2254,7 @@ fn render_research_index(data: &SiteData, p: &DocPrefix, resolver: &UrlResolver)
     res_body.push_str("</div>\n<div class=\"table-scroll\" tabindex=\"0\"><table><thead><tr><th>Title</th><th>Domain</th><th>Tier</th><th>Published</th><th>Link</th></tr></thead><tbody>\n");
     for paper in &data.catalog.papers {
         res_body.push_str(&format!(
-            "<tr data-d=\"{}\"><td>{}</td><td><code>{}</code></td><td>{}</td><td class=\"nowrap\">{}</td><td><a href=\"{}\" rel=\"noopener noreferrer\">Source</a></td></tr>\n",
+            "<tr data-d=\"{}\"><td>{}</td><td><code>{}</code></td><td>{}</td><td class=\"nowrap\">{}</td><td><a href=\"{}\" rel=\"noopener noreferrer\" target=\"_blank\">Source</a></td></tr>\n",
             html_escape(&paper.domain),
             html_escape(&paper.title),
             html_escape(&paper.domain),
@@ -3461,7 +3461,7 @@ fn build_website(
         } else {
             let host = w.url.trim_start_matches("https://").trim_end_matches('/');
             trinity_cards_html.push_str(&format!(
-                "<a class=\"card-link\" href=\"{}\" rel=\"noopener noreferrer\"><div><div class=\"eyebrow\">{} &middot; {}</div><h3>{}</h3><p class=\"muted\">{}</p></div><span class=\"card-foot\">{host} {}</span></a>\n",
+                "<a class=\"card-link\" href=\"{}\" rel=\"noopener noreferrer\" target=\"_blank\"><div><div class=\"eyebrow\">{} &middot; {}</div><h3>{}</h3><p class=\"muted\">{}</p></div><span class=\"card-foot\">{host} {}</span></a>\n",
                 html_escape(&w.url),
                 html_escape(&w.role),
                 html_escape(&w.code),
@@ -3474,9 +3474,9 @@ fn build_website(
     if trinity_cards_html.is_empty() {
         trinity_cards_html = format!(
             "<div class=\"card card--active\"><div><div class=\"eyebrow\">ACT-1 PRODUCT &middot; sr / srx (Primary Focus)</div><h3>Sharbh</h3><p class=\"muted\">{}</p></div><span class=\"card-foot\">sharbh.dev</span></div>\n\
-<a class=\"card-link\" href=\"https://prangri.dev/\" rel=\"noopener noreferrer\"><div><div class=\"eyebrow\">TRACK B GUI TOOLKIT &middot; pn</div><h3>Prangri</h3><p class=\"muted\">Prangri builds security-hardened Apache-2.0 UI in Shulni with F0-F5 Optical adaptive fidelity, 48-state contrast audits, and Safety Capsules behind StranglerSeam.</p></div><span class=\"card-foot\">prangri.dev {}</span></a>\n\
-<a class=\"card-link\" href=\"https://shulni.dev/\" rel=\"noopener noreferrer\"><div><div class=\"eyebrow\">TRACK B SYSTEMS LANGUAGE &middot; sn / .sn</div><h3>Shulni</h3><p class=\"muted\">Shulni compiles explicit effects, lexical arenas, opaque secrets, and contracts to strict ISO C11 and WASI 0.3 for constrained boards, MCUs, Prangri UIs, and local AI.</p></div><span class=\"card-foot\">shulni.dev {}</span></a>\n\
-<a class=\"card-link\" href=\"https://mandrh.dev/\" rel=\"noopener noreferrer\"><div><div class=\"eyebrow\">ACT-2 OS SUBSTRATE &middot; mn</div><h3>Mandrh</h3><p class=\"muted\">Mandrh isolates autonomous agents in hardware-verified compartments with a 12-op capability ABI, sealed Tier A/B fork_world(), zero-SSH hardened Linux UKI, and channel-bound attestation (ADR-0033).</p></div><span class=\"card-foot\">mandrh.dev {}</span></a>\n",
+<a class=\"card-link\" href=\"https://prangri.dev/\" rel=\"noopener noreferrer\" target=\"_blank\"><div><div class=\"eyebrow\">TRACK B GUI TOOLKIT &middot; pn</div><h3>Prangri</h3><p class=\"muted\">Prangri builds security-hardened Apache-2.0 UI in Shulni with F0-F5 Optical adaptive fidelity, 48-state contrast audits, and Safety Capsules behind StranglerSeam.</p></div><span class=\"card-foot\">prangri.dev {}</span></a>\n\
+<a class=\"card-link\" href=\"https://shulni.dev/\" rel=\"noopener noreferrer\" target=\"_blank\"><div><div class=\"eyebrow\">TRACK B SYSTEMS LANGUAGE &middot; sn / .sn</div><h3>Shulni</h3><p class=\"muted\">Shulni compiles explicit effects, lexical arenas, opaque secrets, and contracts to strict ISO C11 and WASI 0.3 for constrained boards, MCUs, Prangri UIs, and local AI.</p></div><span class=\"card-foot\">shulni.dev {}</span></a>\n\
+<a class=\"card-link\" href=\"https://mandrh.dev/\" rel=\"noopener noreferrer\" target=\"_blank\"><div><div class=\"eyebrow\">ACT-2 OS SUBSTRATE &middot; mn</div><h3>Mandrh</h3><p class=\"muted\">Mandrh isolates autonomous agents in hardware-verified compartments with a 12-op capability ABI, sealed Tier A/B fork_world(), zero-SSH hardened Linux UKI, and channel-bound attestation (ADR-0033).</p></div><span class=\"card-foot\">mandrh.dev {}</span></a>\n",
             html_escape(&nar.positioning.tagline),
             icon("arrow-right"),
             icon("arrow-right"),
@@ -3526,7 +3526,7 @@ fn build_website(
 <a class=\"btn\" href=\"{}\">{} {}</a>\
 <a class=\"btn\" href=\"{}\">{} {}</a>\
 </div>\
-<p class=\"muted hero-lanes\"><strong>Technical Evaluator:</strong> <a href=\"#verify-locally\">Run <code>srx demo --json</code></a> &middot; <strong>Contributor:</strong> <a href=\"https://github.com/Tantrh/sharbh/blob/main/CONTRIBUTING.md\" rel=\"noopener noreferrer\">CONTRIBUTING.md</a> &middot; <strong>CISO / Pilot:</strong> <!--email_off--><a href=\"mailto:pilots@sharbh.dev\">pilots@sharbh.dev</a><!--/email_off--> &middot; <a href=\"https://github.com/Tantrh/sharbh/blob/main/SECURITY.md\" rel=\"noopener noreferrer\">SECURITY.md</a></p>\
+<p class=\"muted hero-lanes\"><strong>Technical Evaluator:</strong> <a href=\"#verify-locally\">Run <code>srx demo --json</code></a> &middot; <strong>Contributor:</strong> <a href=\"https://github.com/Tantrh/sharbh/blob/main/CONTRIBUTING.md\" rel=\"noopener noreferrer\" target=\"_blank\">CONTRIBUTING.md</a> &middot; <strong>CISO / Pilot:</strong> <!--email_off--><a href=\"mailto:pilots@sharbh.dev\">pilots@sharbh.dev</a><!--/email_off--> &middot; <a href=\"https://github.com/Tantrh/sharbh/blob/main/SECURITY.md\" rel=\"noopener noreferrer\" target=\"_blank\">SECURITY.md</a></p>\
 <div class=\"cli-strip\"><span class=\"cli-strip-lbl\">Select command</span><pre><code>cargo run -p srx -- demo --json</code></pre><span class=\"cli-strip-note\">Source build: local clone and Rust 1.92.0+</span></div>\
 <div class=\"apple-hero-stage forge-beam\"><div class=\"ade-stage\">\
 <input class=\"wb-radio\" type=\"radio\" name=\"wb\" id=\"wb-5\" checked>\
@@ -3678,7 +3678,7 @@ fn build_website(
 </section>\n\
 <section id=\"verify-locally\" class=\"home-band reveal-card\" data-band=\"5\">\n
 <div class=\"card span-12 reveal-item px-fast\">\
-<div class=\"section-head\"><div><div class=\"eyebrow\">VERIFY LOCALLY &amp; CONTRIBUTE</div><h2>Reproduce Checks on Your Own Machine</h2><p class=\"muted\">Clone the repository and run the policy tests and sandbox doctor with zero Node/npm toolchain.</p></div><a class=\"btn btn-primary\" href=\"https://github.com/Tantrh/sharbh\" rel=\"noopener noreferrer\">GitHub Source {}</a></div>\
+<div class=\"section-head\"><div><div class=\"eyebrow\">VERIFY LOCALLY &amp; CONTRIBUTE</div><h2>Reproduce Checks on Your Own Machine</h2><p class=\"muted\">Clone the repository and run the policy tests and sandbox doctor with zero Node/npm toolchain.</p></div><a class=\"btn btn-primary\" href=\"https://github.com/Tantrh/sharbh\" rel=\"noopener noreferrer\" target=\"_blank\">GitHub Source {}</a></div>\
 <div class=\"code-frame cli-card\"><div class=\"code-head\"><span class=\"code-lang\">shell</span><span class=\"cli-hint\">Click command to select</span></div>\
 <pre><code><span class=\"cli-line\"><span class=\"cli-cmd\">git clone https://github.com/Tantrh/sharbh.git &amp;&amp; cd sharbh</span></span>\n\
 <span class=\"cli-line\"><span class=\"cli-cmd\">{}</span></span>\n\
@@ -3874,7 +3874,7 @@ fn build_website(
     );
     features_index.push_str(
         "<p class=\"muted\">Note: The generated unified specification archive lives on GitHub at \
-<a href=\"https://github.com/Tantrh/sharbh/blob/main/features/unified.md\" rel=\"noopener noreferrer\"><code>features/unified.md</code></a>.</p>\n",
+<a href=\"https://github.com/Tantrh/sharbh/blob/main/features/unified.md\" rel=\"noopener noreferrer\" target=\"_blank\"><code>features/unified.md</code></a>.</p>\n",
     );
     insert(
         &format!("{}/", p.features),
@@ -4708,9 +4708,9 @@ srx acp --state-dir ~/.srx</code></pre>\n\
 <p class=\"prose\">The <code>{ws_crates}</code>-crate <code>Tantrh/sharbh</code> workspace stays permanently in stable Rust (<code>ADR-0009</code>, <code>P-11</code>). Host security crates (<code>srxd</code>, <code>srx-kernel</code>, <code>srx-sandbox</code>, <code>srx-pty</code>, and <code>srx-mobile</code>) keep zero Cargo edges to Track B, enforced by the blocking CI <code>K-INV-15</code> check.</p>\n\
 <h2>Gated Act-2 Submodules</h2>\n\
 <div class=\"grid grid-3\">\n\
-<article class=\"card\"><h3>Prangri (<code>pn</code>)</h3><p class=\"muted\"><code>Tantrh/prangri</code> &mdash; {prangri_esc} Zero Track A Cargo edges.</p><p><a class=\"btn\" href=\"https://prangri.dev/\" rel=\"noopener noreferrer\">prangri.dev {}</a></p></article>\n\
-<article class=\"card\"><h3>Shulni (<code>sn</code> / <code>.sn</code>)</h3><p class=\"muted\"><code>Tantrh/shulni</code> &mdash; {shulni_esc} Zero Track A Cargo edges.</p><p><a class=\"btn\" href=\"https://shulni.dev/\" rel=\"noopener noreferrer\">shulni.dev {}</a></p></article>\n\
-<article class=\"card\"><h3>Mandrh (<code>mn</code>)</h3><p class=\"muted\"><code>Tantrh/mandrh</code> &mdash; {mandrh_esc} Zero Track A Cargo edges.</p><p class=\"btn-row\"><a class=\"btn\" href=\"https://mandrh.dev/\" rel=\"noopener noreferrer\">mandrh.dev {}</a> <a class=\"btn\" href=\"https://github.com/Tantrh/mandrh\" rel=\"noopener noreferrer\">GitHub: Tantrh/mandrh {}</a> <a class=\"btn\" href=\"{}\">ADR-0033 {}</a></p></article>\n
+<article class=\"card\"><h3>Prangri (<code>pn</code>)</h3><p class=\"muted\"><code>Tantrh/prangri</code> &mdash; {prangri_esc} Zero Track A Cargo edges.</p><p><a class=\"btn\" href=\"https://prangri.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">prangri.dev {}</a></p></article>\n\
+<article class=\"card\"><h3>Shulni (<code>sn</code> / <code>.sn</code>)</h3><p class=\"muted\"><code>Tantrh/shulni</code> &mdash; {shulni_esc} Zero Track A Cargo edges.</p><p><a class=\"btn\" href=\"https://shulni.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">shulni.dev {}</a></p></article>\n\
+<article class=\"card\"><h3>Mandrh (<code>mn</code>)</h3><p class=\"muted\"><code>Tantrh/mandrh</code> &mdash; {mandrh_esc} Zero Track A Cargo edges.</p><p class=\"btn-row\"><a class=\"btn\" href=\"https://mandrh.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">mandrh.dev {}</a> <a class=\"btn\" href=\"https://github.com/Tantrh/mandrh\" rel=\"noopener noreferrer\" target=\"_blank\">GitHub: Tantrh/mandrh {}</a> <a class=\"btn\" href=\"{}\">ADR-0033 {}</a></p></article>\n
 </div>\n\
 <h2>Wave 0 Stop-Loss and Tri-State Gates</h2>\n\
 <div class=\"table-scroll\" tabindex=\"0\"><table><thead><tr><th>Gate</th><th>Scope</th><th>Strict Runner Command</th><th>Tri-State Output</th></tr></thead><tbody>\
@@ -4724,7 +4724,7 @@ srx acp --state-dir ~/.srx</code></pre>\n\
 <p><a class=\"btn\" href=\"{}\">Benchmarks {}</a> <a class=\"btn\" href=\"{}\">Downloads {}</a> <a class=\"btn\" href=\"{}\">Venture Readiness {}</a></p>\n\
 <aside class=\"card\" aria-label=\"Act-2 Labs federated studios\">\n\
 <div class=\"eyebrow\">ACT-2 LABS (&le; 10%) &middot; TRACK A ZERO-DEPENDENCY INDEPENDENCE (ADR-0009)</div>\n\
-<p class=\"muted\">Sharbh Track A stays permanently in pure Rust with zero Cargo edges to Track B. Explore optional federated studios separately: <a href=\"https://shulni.dev/learn/studio/\" rel=\"noopener noreferrer\">Shulni Compiler Studio</a> (<code>Real Compiler Front-End &middot; SMT Proof Runs Locally</code>) &middot; <a href=\"https://prangri.dev/play/studio/\" rel=\"noopener noreferrer\">Prangri SBC Studio</a> (<code>Real Software Framebuffer &middot; OS Bridges Run Locally</code>) &middot; <a href=\"https://mandrh.dev/play/studio/\" rel=\"noopener noreferrer\">Mandrh Compartment Studio</a> (<code>Real #![no_std] Capability Simulator &middot; Hardware UKI Runs Locally</code>).</p>\n\
+<p class=\"muted\">Sharbh Track A stays permanently in pure Rust with zero Cargo edges to Track B. Explore optional federated studios separately: <a href=\"https://shulni.dev/learn/studio/\" rel=\"noopener noreferrer\" target=\"_blank\">Shulni Compiler Studio</a> (<code>Real Compiler Front-End &middot; SMT Proof Runs Locally</code>) &middot; <a href=\"https://prangri.dev/play/studio/\" rel=\"noopener noreferrer\" target=\"_blank\">Prangri SBC Studio</a> (<code>Real Software Framebuffer &middot; OS Bridges Run Locally</code>) &middot; <a href=\"https://mandrh.dev/play/studio/\" rel=\"noopener noreferrer\" target=\"_blank\">Mandrh Compartment Studio</a> (<code>Real #![no_std] Capability Simulator &middot; Hardware UKI Runs Locally</code>).</p>\n\
 </aside>\n",
         icon("external-link"),
         icon("external-link"),
@@ -5539,7 +5539,7 @@ fn render_search_directory(
             .map(|c| format!(" id=\"letter-{c}\""))
             .unwrap_or_default();
         let rel = if e.external {
-            " rel=\"noopener noreferrer\""
+            " rel=\"noopener noreferrer\" target=\"_blank\""
         } else {
             ""
         };
@@ -5676,9 +5676,9 @@ fn render_trika_cross_links() -> &'static str {
     "<section id=\"trika-portals\">\n\
 <h2>Vyuha Reference and Search Portals</h2>\n\
 <ul>\n\
-<li><a href=\"https://shulni.dev/reference/\" rel=\"noopener noreferrer\">Shulni Reference</a> &middot; <a href=\"https://shulni.dev/docs/search/\" rel=\"noopener noreferrer\">Shulni Search</a></li>\n\
-<li><a href=\"https://prangri.dev/reference/\" rel=\"noopener noreferrer\">Prangri Reference</a> &middot; <a href=\"https://prangri.dev/docs/search/\" rel=\"noopener noreferrer\">Prangri Search</a></li>\n\
-<li><a href=\"https://mandrh.dev/reference/\" rel=\"noopener noreferrer\">Mandrh Reference</a> &middot; <a href=\"https://mandrh.dev/docs/search/\" rel=\"noopener noreferrer\">Mandrh Search</a></li>\n\
+<li><a href=\"https://shulni.dev/reference/\" rel=\"noopener noreferrer\" target=\"_blank\">Shulni Reference</a> &middot; <a href=\"https://shulni.dev/docs/search/\" rel=\"noopener noreferrer\" target=\"_blank\">Shulni Search</a></li>\n\
+<li><a href=\"https://prangri.dev/reference/\" rel=\"noopener noreferrer\" target=\"_blank\">Prangri Reference</a> &middot; <a href=\"https://prangri.dev/docs/search/\" rel=\"noopener noreferrer\" target=\"_blank\">Prangri Search</a></li>\n\
+<li><a href=\"https://mandrh.dev/reference/\" rel=\"noopener noreferrer\" target=\"_blank\">Mandrh Reference</a> &middot; <a href=\"https://mandrh.dev/docs/search/\" rel=\"noopener noreferrer\" target=\"_blank\">Mandrh Search</a></li>\n\
 </ul>\n\
 </section>\n"
 }
@@ -5803,8 +5803,8 @@ fn render_reference_page(
 <li><a href=\"{}\">AGENTS.md (in-site)</a> — Workspace rules and ASD-STE100 standard.</li>\n\
 <li><a href=\"{}\">Brand Design System (in-site)</a> — {} Vyuha families + HC ({} polarity themes, {} CVD states) and {} community packs.</li>\n\
 {full_links}\
-<li><a href=\"https://github.com/Tantrh/sharbh/blob/main/CONTRIBUTING.md\" rel=\"noopener noreferrer\">CONTRIBUTING.md</a> — Signed commit policy.</li>\n\
-<li><a href=\"https://github.com/Tantrh/sharbh/blob/main/SECURITY.md\" rel=\"noopener noreferrer\">SECURITY.md</a> — Disclosure policy.</li>\n\
+<li><a href=\"https://github.com/Tantrh/sharbh/blob/main/CONTRIBUTING.md\" rel=\"noopener noreferrer\" target=\"_blank\">CONTRIBUTING.md</a> — Signed commit policy.</li>\n\
+<li><a href=\"https://github.com/Tantrh/sharbh/blob/main/SECURITY.md\" rel=\"noopener noreferrer\" target=\"_blank\">SECURITY.md</a> — Disclosure policy.</li>\n\
 </ul></section>\n",
         resolver.href(&format!("{}/agents/", p.guides)),
         resolver.href(&format!("{}/design-system/", p.guides)),
@@ -6831,13 +6831,13 @@ fn render_brand_page(
             SiteTarget::GhPages => {
                 let url = format!("https://sharbh.dev/assets/wallpapers/{file}");
                 wp_primary.push_str(&format!(
-                    "<figure id=\"wp-slide-{idx}\" data-wp=\"{kind}\" class=\"carousel-slide gallery-card\"><div class=\"carousel-media carousel-media--gh\"><span class=\"status-pill status-pill--accent\">{device}</span><h3>{label}</h3><p class=\"muted\"><code>{res}</code></p></div><figcaption class=\"gallery-label\"><a href=\"{url}\" rel=\"noopener noreferrer\">{file}</a><span class=\"carousel-actions\"><a class=\"carousel-btn\" href=\"#wp-slide-{prev}\" aria-label=\"Previous slide\">&larr;</a><a class=\"carousel-btn\" href=\"#wp-slide-{next}\" aria-label=\"Next slide\">&rarr;</a></span></figcaption></figure>\n"
+                    "<figure id=\"wp-slide-{idx}\" data-wp=\"{kind}\" class=\"carousel-slide gallery-card\"><div class=\"carousel-media carousel-media--gh\"><span class=\"status-pill status-pill--accent\">{device}</span><h3>{label}</h3><p class=\"muted\"><code>{res}</code></p></div><figcaption class=\"gallery-label\"><a href=\"{url}\" rel=\"noopener noreferrer\" target=\"_blank\">{file}</a><span class=\"carousel-actions\"><a class=\"carousel-btn\" href=\"#wp-slide-{prev}\" aria-label=\"Previous slide\">&larr;</a><a class=\"carousel-btn\" href=\"#wp-slide-{next}\" aria-label=\"Next slide\">&rarr;</a></span></figcaption></figure>\n"
                 ));
                 wp_clone.push_str(&format!(
-                    "<figure data-wp=\"{kind}\" class=\"carousel-slide gallery-card\"><div class=\"carousel-media carousel-media--gh\"><span class=\"status-pill status-pill--accent\">{device}</span><h3>{label}</h3><p class=\"muted\"><code>{res}</code></p></div><figcaption class=\"gallery-label\"><a tabindex=\"-1\" href=\"{url}\" rel=\"noopener noreferrer\">{file}</a></figcaption></figure>\n"
+                    "<figure data-wp=\"{kind}\" class=\"carousel-slide gallery-card\"><div class=\"carousel-media carousel-media--gh\"><span class=\"status-pill status-pill--accent\">{device}</span><h3>{label}</h3><p class=\"muted\"><code>{res}</code></p></div><figcaption class=\"gallery-label\"><a tabindex=\"-1\" href=\"{url}\" rel=\"noopener noreferrer\" target=\"_blank\">{file}</a></figcaption></figure>\n"
                 ));
                 wp_rows.push_str(&format!(
-                    "<tr data-wp=\"{kind}\"><td>{device}</td><td class=\"nowrap\"><code>{res}</code></td><td>{label}</td><td><a href=\"{url}\" rel=\"noopener noreferrer\">{file}</a></td></tr>\n"
+                    "<tr data-wp=\"{kind}\"><td>{device}</td><td class=\"nowrap\"><code>{res}</code></td><td>{label}</td><td><a href=\"{url}\" rel=\"noopener noreferrer\" target=\"_blank\">{file}</a></td></tr>\n"
                 ));
             }
         }
@@ -6856,7 +6856,7 @@ fn render_brand_page(
         "<div class=\"carousel-group\">\n{wp_primary}</div>\n<div class=\"carousel-group carousel-group--clone\" aria-hidden=\"true\">\n{wp_clone}</div>\n</div>\n</div>\n<nav class=\"carousel-dots\" aria-label=\"Wallpaper slides\">{wp_dots}</nav>\n</section>\n\
 <div class=\"table-scroll\" tabindex=\"0\"><table><thead><tr><th>Device</th><th>Resolution</th><th>Artwork</th><th>Download</th></tr></thead><tbody>\n{wp_rows}</tbody></table></div>\n</div>\n\
 <h3 id=\"print-pack\">Print &amp; Sticker Vector Pack</h3>\n\
-<p class=\"muted\">Print-flattened Register A vector masters for personal laptop stickers and free non-profit meetup giveaways under <a href=\"https://github.com/Tantrh/sharbh/blob/main/TRADEMARKS.md\" rel=\"noopener noreferrer\">TRADEMARKS.md</a>.</p>\n\
+<p class=\"muted\">Print-flattened Register A vector masters for personal laptop stickers and free non-profit meetup giveaways under <a href=\"https://github.com/Tantrh/sharbh/blob/main/TRADEMARKS.md\" rel=\"noopener noreferrer\" target=\"_blank\">TRADEMARKS.md</a>.</p>\n\
 <div class=\"grid-3 print-pack-grid\">\n\
 <figure class=\"gallery-card\"><div class=\"carousel-media carousel-media--square carousel-media--contain print-media--dark\"><span class=\"carousel-badge\">256&times;256 &middot; SVG</span><img src=\"{print_dark_url}\" alt=\"Sharbh dark-substrate print mark\" width=\"256\" height=\"256\" loading=\"lazy\"></div><figcaption class=\"gallery-label\"><span>Dark Substrate Mark</span><span class=\"carousel-actions\"><a class=\"carousel-btn\" href=\"{print_dark_url}\" download=\"sharbh-mark-dark.svg\">Download</a></span></figcaption></figure>\n\
 <figure class=\"gallery-card\"><div class=\"carousel-media carousel-media--square carousel-media--contain print-media--light\"><span class=\"carousel-badge\">256&times;256 &middot; SVG</span><img src=\"{print_light_url}\" alt=\"Sharbh light-substrate print mark\" width=\"256\" height=\"256\" loading=\"lazy\"></div><figcaption class=\"gallery-label\"><span>Light Substrate Mark</span><span class=\"carousel-actions\"><a class=\"carousel-btn\" href=\"{print_light_url}\" download=\"sharbh-mark-light.svg\">Download</a></span></figcaption></figure>\n\
@@ -6881,7 +6881,7 @@ fn render_brand_page(
 </div>\n\
 <h2 id=\"origin\">Why the Name Sharbh?</h2>\n\
 <div class=\"card prose\"><p>In classical Indian iconography, <strong>Sharabha</strong> (<em>Sharabheshwara</em>) is an eight-armed winged guardian that calms unchecked force. In the Sharbh Trika, Sharbh governs parallel workers through one calm, fail-closed Rust kernel.</p>\
-<p class=\"muted\">Trika brand kits: <a href=\"https://shulni.dev/brand/\" rel=\"noopener noreferrer\">shulni.dev/brand/</a> &middot; <a href=\"https://prangri.dev/brand/\" rel=\"noopener noreferrer\">prangri.dev/brand/</a> &middot; <a href=\"https://mandrh.dev/brand/\" rel=\"noopener noreferrer\">mandrh.dev/brand/</a>. Exploration drafts and social media packs are excluded from public site builds.</p></div>\n"
+<p class=\"muted\">Trika brand kits: <a href=\"https://shulni.dev/brand/\" rel=\"noopener noreferrer\" target=\"_blank\">shulni.dev/brand/</a> &middot; <a href=\"https://prangri.dev/brand/\" rel=\"noopener noreferrer\" target=\"_blank\">prangri.dev/brand/</a> &middot; <a href=\"https://mandrh.dev/brand/\" rel=\"noopener noreferrer\" target=\"_blank\">mandrh.dev/brand/</a>. Exploration drafts and social media packs are excluded from public site builds.</p></div>\n"
     ));
     if !data.community_themes.is_empty() {
         let mut rows = String::new();

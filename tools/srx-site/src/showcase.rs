@@ -123,7 +123,7 @@ pub fn render_showcase_page(
 <a class=\"btn\" href=\"{adr}\">ADR-0021</a>\n\
 <a class=\"btn\" href=\"{surfaces}\">Surfaces Spec</a>\n\
 </div>\n\
-<p class=\"muted\">Same zero-JS Layer A morph engine across <a href=\"https://sharbh.dev/\">sharbh.dev</a>, <a href=\"https://shulni.dev/\" rel=\"noopener noreferrer\">shulni.dev</a>, and <a href=\"https://prangri.dev/\" rel=\"noopener noreferrer\">prangri.dev</a>.</p>\n\
+<p class=\"muted\">Same zero-JS Layer A morph engine across <a href=\"https://sharbh.dev/\">sharbh.dev</a>, <a href=\"https://shulni.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">shulni.dev</a>, and <a href=\"https://prangri.dev/\" rel=\"noopener noreferrer\" target=\"_blank\">prangri.dev</a>.</p>\n\
 </section>\n"
     )
 }

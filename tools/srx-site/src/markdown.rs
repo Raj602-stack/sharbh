@@ -249,7 +249,7 @@ pub fn render_markdown_doc_with_assets(
                 in_link = true;
                 let safe = sanitize_href(&dest_url, source_dir, base_path, route_map);
                 let rel_attr = if safe.starts_with("http://") || safe.starts_with("https://") {
-                    " rel=\"noopener noreferrer\""
+                    " rel=\"noopener noreferrer\" target=\"_blank\""
                 } else {
                     ""
                 };

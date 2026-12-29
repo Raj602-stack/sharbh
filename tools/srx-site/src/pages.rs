@@ -20,7 +20,7 @@ pub fn render_editor_page(resolver: &UrlResolver, is_pre_ga: bool) -> String {
             .to_owned()
     } else {
         format!(
-            "<a href=\"https://app.sharbh.dev/editor\" rel=\"noopener noreferrer\"><code>app.sharbh.dev/editor</code> {ext_icon}</a>, <code>v0.3.0</code> staged &mdash; Access-Gated"
+            "<a href=\"https://app.sharbh.dev/editor\" rel=\"noopener noreferrer\" target=\"_blank\"><code>app.sharbh.dev/editor</code> {ext_icon}</a>, <code>v0.3.0</code> staged &mdash; Access-Gated"
         )
     };
     let primary_cta = if is_pre_ga {
@@ -29,7 +29,7 @@ pub fn render_editor_page(resolver: &UrlResolver, is_pre_ga: bool) -> String {
         )
     } else {
         format!(
-            "<a class=\"btn btn-primary\" href=\"https://app.sharbh.dev/editor\" rel=\"noopener noreferrer\">Web Editor (v0.3.0 Access-Gated) {ext_icon}</a> \
+            "<a class=\"btn btn-primary\" href=\"https://app.sharbh.dev/editor\" rel=\"noopener noreferrer\" target=\"_blank\">Web Editor (v0.3.0 Access-Gated) {ext_icon}</a> \
 <a class=\"btn\" href=\"{migrate_href}\">Migrate from Sublime Text {arrow}</a>"
         )
     };
@@ -108,7 +108,7 @@ pub fn render_outliner_page(resolver: &UrlResolver, is_pre_ga: bool, target: Sit
             .to_owned()
     } else {
         format!(
-            "<a href=\"https://app.sharbh.dev/outliner\" rel=\"noopener noreferrer\"><code>app.sharbh.dev/outliner</code> {ext_icon}</a>, <code>v0.1.0</code> local-first"
+            "<a href=\"https://app.sharbh.dev/outliner\" rel=\"noopener noreferrer\" target=\"_blank\"><code>app.sharbh.dev/outliner</code> {ext_icon}</a>, <code>v0.1.0</code> local-first"
         )
     };
     let actions_html = match target {
@@ -124,7 +124,7 @@ pub fn render_outliner_page(resolver: &UrlResolver, is_pre_ga: bool, target: Sit
                 )
             } else {
                 format!(
-                    "<a class=\"btn btn-primary\" href=\"https://app.sharbh.dev/outliner\" rel=\"noopener noreferrer\">Web Outliner {ext_icon}</a> \
+                    "<a class=\"btn btn-primary\" href=\"https://app.sharbh.dev/outliner\" rel=\"noopener noreferrer\" target=\"_blank\">Web Outliner {ext_icon}</a> \
 <a class=\"btn\" href=\"{migrate_href}\">Migrate from Logseq {arrow}</a>"
                 )
             };
