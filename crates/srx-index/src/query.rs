@@ -351,7 +351,14 @@ fn parse_iso_date_days(raw: &str) -> Option<i64> {
     let y = raw[..4].parse::<i32>().ok()?;
     let m = raw[5..7].parse::<u32>().ok()?;
     let d = raw[8..10].parse::<u32>().ok()?;
-    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let max_day = match m {
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 31,
+    };
+    if !(1..=12).contains(&m) || !(1..=max_day).contains(&d) {
         return None;
     }
     Some(unix_days_from_civil(y, m, d))
@@ -807,6 +814,11 @@ mod tests {
         let hi = resolve_query_date_ns("+7d", now_secs, true).unwrap_or(0);
         assert!(hi > lo);
         assert!(resolve_query_date_ns("bad-date", now_secs, false).is_none());
+        // Impossible calendar dates are rejected instead of rolling into the next month.
+        assert!(resolve_query_date_ns("2024-02-31", now_secs, false).is_none());
+        assert!(resolve_query_date_ns("2023-02-29", now_secs, false).is_none());
+        assert!(resolve_query_date_ns("2024-04-31", now_secs, false).is_none());
+        assert!(resolve_query_date_ns("2024-02-29", now_secs, false).is_some());
 
         let idx = SqliteSearchIndex::open_in_memory(Arc::new(OfflineEmbedder::unavailable()))
             .unwrap_or_else(|e| panic!("in-memory index: {e}"));
