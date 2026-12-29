@@ -270,6 +270,29 @@ fn vim_engine_executes_motions_operators_text_objects_marks_macros_and_ex() {
 }
 
 #[test]
+fn vim_dw_deletes_the_whole_last_word_and_w_stays_on_it() {
+    let mut buf = RopeBuffer::from_str("foo bar");
+    let mut cursors = MultiCursorState::new(CursorSelection::caret(CharOffset(4)));
+    let mut history = UndoTree::new();
+    let mut eng = DefaultModalEngine::new();
+    eng.set_mode(KeymapMode::Vim);
+
+    // Plain `w` on the last word keeps the caret on its last char.
+    eng.feed_keys(&keys("w"), &mut buf, &mut cursors, &mut history);
+    assert_eq!(cursors.selections[cursors.primary].head, CharOffset(6));
+
+    // `dw` on the last word deletes through the end of the buffer.
+    let mut cursors = MultiCursorState::new(CursorSelection::caret(CharOffset(4)));
+    eng.feed_keys(&keys("dw"), &mut buf, &mut cursors, &mut history);
+    assert_eq!(
+        buf.slice_utf8(ByteOffset(0)..buf.len_bytes())
+            .ok()
+            .as_deref(),
+        Some("foo ")
+    );
+}
+
+#[test]
 fn vim_d_dollar_keeps_the_newline_like_shift_d() {
     let mut buf = RopeBuffer::from_str("abc\ndef\n");
     let mut cursors = MultiCursorState::new(CursorSelection::caret(CharOffset(0)));

@@ -2046,8 +2046,16 @@ impl DefaultModalEngine {
                 };
                 (line_start_char(text, target_line), false)
             }
-            "w" => (move_word_forward(&chars, cur, count, false), false),
-            "W" => (move_word_forward(&chars, cur, count, true), false),
+            "w" | "W" => {
+                let end = move_word_forward(&chars, cur, count, motion == "W");
+                // An operator uses this as an exclusive end, so only clamp plain cursor moves.
+                let target = if self.pending_op.is_some() {
+                    end
+                } else {
+                    end.min(max_idx)
+                };
+                (target, false)
+            }
             "b" => (move_word_back(&chars, cur, count, false), false),
             "B" => (move_word_back(&chars, cur, count, true), false),
             "e" => (move_word_end(&chars, cur, count, false), true),
@@ -2546,7 +2554,7 @@ fn move_word_forward(chars: &[char], cur: usize, count: usize, big: bool) -> usi
             i += 1;
         }
     }
-    i.min(chars.len().saturating_sub(1))
+    i
 }
 
 fn move_word_back(chars: &[char], cur: usize, count: usize, big: bool) -> usize {
