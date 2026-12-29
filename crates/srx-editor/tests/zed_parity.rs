@@ -270,6 +270,39 @@ fn vim_engine_executes_motions_operators_text_objects_marks_macros_and_ex() {
 }
 
 #[test]
+fn vim_d_dollar_keeps_the_newline_like_shift_d() {
+    let mut buf = RopeBuffer::from_str("abc\ndef\n");
+    let mut cursors = MultiCursorState::new(CursorSelection::caret(CharOffset(0)));
+    let mut history = UndoTree::new();
+    let mut eng = DefaultModalEngine::new();
+    eng.set_mode(KeymapMode::Vim);
+
+    eng.feed_keys(&keys("d$"), &mut buf, &mut cursors, &mut history);
+    assert_eq!(
+        buf.slice_utf8(ByteOffset(0)..buf.len_bytes())
+            .ok()
+            .as_deref(),
+        Some("\ndef\n")
+    );
+    assert_eq!(eng.register('"').map(|r| r.text.as_str()), Some("abc"));
+
+    let mut shift_d = RopeBuffer::from_str("abc\ndef\n");
+    let mut shift_d_cursors = MultiCursorState::new(CursorSelection::caret(CharOffset(0)));
+    let mut shift_d_eng = DefaultModalEngine::new();
+    shift_d_eng.set_mode(KeymapMode::Vim);
+    shift_d_eng.feed_keys(
+        &keys("D"),
+        &mut shift_d,
+        &mut shift_d_cursors,
+        &mut UndoTree::new(),
+    );
+    assert_eq!(
+        buf.slice_utf8(ByteOffset(0)..buf.len_bytes()).ok(),
+        shift_d.slice_utf8(ByteOffset(0)..shift_d.len_bytes()).ok()
+    );
+}
+
+#[test]
 fn helix_engine_selection_first_delete_and_match_bracket() {
     let mut buf = RopeBuffer::from_str("fn f(abc) {}\nline two\n");
     let mut cursors = MultiCursorState::new(CursorSelection::caret(CharOffset(6)));

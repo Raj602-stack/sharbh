@@ -2036,7 +2036,8 @@ impl DefaultModalEngine {
             "k" => (move_vertical_char(text, cur, -(count as isize)), false),
             "0" => (line_start_char(text, char_to_line(text, cur)), false),
             "^" => (first_non_ws_char(text, cur), false),
-            "$" => (line_end_char(text, cur), true),
+            // `line_end_char` returns the `\n` index; an exclusive end keeps the newline.
+            "$" => (line_end_char(text, cur), false),
             "G" => {
                 let target_line = if count > 1 {
                     count - 1
