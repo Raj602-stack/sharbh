@@ -1133,6 +1133,7 @@ strong { color: var(--srx-ink); }
 .icon-chip--ok { background: var(--srx-ok-soft); border-color: var(--srx-ok); color: var(--srx-ok); }
 .icon-chip--info { background: var(--srx-info-soft); border-color: var(--srx-info); color: var(--srx-info); }
 .icon-chip--danger { background: var(--srx-danger-soft); border-color: var(--srx-danger); color: var(--srx-danger); }
+.icon-chip--warn { background: var(--srx-warn-soft); border-color: var(--srx-warn); color: var(--srx-warn); }
 
 .media-frame {
   background: var(--srx-panel); border: 1px solid var(--srx-border-strong); border-radius: var(--srx-r-lg);
@@ -1240,6 +1241,7 @@ pre code { background: none; border: 0; padding: 0; font-size: 0.86rem; font-wei
 .syn-op { color: var(--srx-syn-op); }
 .syn-add { display: inline-block; width: 100%; background: var(--srx-ok-soft); color: var(--srx-diff-add); }
 .syn-del { display: inline-block; width: 100%; background: var(--srx-danger-soft); color: var(--srx-diff-del); }
+.syn-dim { color: var(--srx-muted); }
 
 /* --- Semantic Chips & Heading Permalinks --- */
 .sem-chip {

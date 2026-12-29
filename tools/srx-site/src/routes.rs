@@ -3292,7 +3292,7 @@ fn render_ide_parity_body(resolver: &UrlResolver, target: SiteTarget, p: &DocPre
 <tr><td>Background Tasks</td><td>Right Tool Drawer</td><td>Bounded <code>CMD_BG_TASKS_SUMMARY</code> (<code>0x00CB</code>) rollup and lazy worker health checks</td></tr>\
 </tbody></table></div>\n\
 <h2>Views &amp; Workflows Matrix</h2>\n\
-<div class=\"card-grid\">\
+<div class=\"grid grid-3\">\
 <article class=\"card\"><h3>Editor Core &amp; Chrome</h3><p>Rope buffer, multi-cursor, undo/redo, find/replace, indent folds, bracket spans, wrapping, 3-way merge, Quick Diff gutter, breadcrumbs, minimap, sticky scroll, tab pinning, and Zen Mode.</p></article>\
 <article class=\"card\"><h3>Native LSP, DAP &amp; Tests</h3><p>Pure-Rust JSON-RPC 2.0 LSP client, Problems panel, DAP breakpoints/variables/stack/disassembly/scrubbed console, Test Explorer with failure peek, coverage gutter, and continuous watch.</p></article>\
 <article class=\"card\"><h3>Notebooks &amp; Previews</h3><p>Read-only <code>.ipynb</code> inspection gated by BLAKE3 trust grants. Out-of-process preview switcher: Markdown Sync, Visual PDF, capability-gated Media Carousel, and <code>PreviewUrlGuard</code> Simple Browser.</p></article>\
