@@ -1989,6 +1989,13 @@ pub fn cmd_audit(action: AuditAction) -> Result<(), String> {
             category,
             json,
         } => {
+            // recent_events clamps to 1..=MAX_RECENT_AUDIT_EVENTS; reject values outside it.
+            if limit == 0 || limit > srx_store::MAX_RECENT_AUDIT_EVENTS {
+                return Err(format!(
+                    "--limit must be between 1 and {}",
+                    srx_store::MAX_RECENT_AUDIT_EVENTS
+                ));
+            }
             let parsed_cat = match category.as_deref() {
                 Some(raw) => Some(parse_category_arg(raw)?),
                 None => None,

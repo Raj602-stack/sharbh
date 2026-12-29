@@ -113,6 +113,18 @@ fn audit_cli_verify_tail_scrub_symlink_and_tamper_detection() {
     assert_eq!(t["events"][0]["seq"], 2);
     assert_eq!(t["events"][1]["seq"], 3);
 
+    // Tail rejects --limit 0 and values above the 256-event store cap instead of clamping.
+    for bad in ["0", "257"] {
+        let bad_out = Command::new(srx_bin())
+            .args(["audit", "tail", "--state-dir"])
+            .arg(&dir)
+            .args(["--limit", bad, "--json"])
+            .output()
+            .unwrap_or_else(|e| panic!("srx audit tail --limit {bad} failed: {e}"));
+        assert!(!bad_out.status.success(), "--limit {bad} should fail");
+        assert!(String::from_utf8_lossy(&bad_out.stderr).contains("--limit"));
+    }
+
     // Category filter returns only the 2 PolicyDecision rows.
     let cat_out = Command::new(srx_bin())
         .args(["audit", "tail", "--state-dir"])
