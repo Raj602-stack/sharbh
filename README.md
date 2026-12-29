@@ -40,7 +40,7 @@
 
 | Status Tier | What Exists Today (`VERSION 0.0.1`) | Proof Time &amp; Command |
 | :--- | :--- | :--- |
-| **`Docs & Specs Today`** | Architecture specs, `15` core principles, `31` ADRs, clean-room tool dossiers, and static `0 B JS` proof receipts on [sharbh.dev/contain/](https://sharbh.dev/contain/). | `< 60 s` in any browser (zero install, zero JS). |
+| **`Docs & Specs Today`** | Architecture specs, `15` core principles, `40` ADRs, clean-room tool dossiers, and static `0 B JS` proof receipts on [sharbh.dev/contain/](https://sharbh.dev/contain/). | `< 60 s` in any browser (zero install, zero JS). |
 | **`Source-Build Experimental (0.0.1)`** | `44` workspace crates compiling from source (`srx scan`, `srx init`, `srx wrap`, `srx demo --json`). Cedar Gate Tier-3 caveat: macOS Seatbelt reports `BestEffort`. | Minutes from local clone (Rust `1.92.0+`): `cargo run -p srx -- demo --json` |
 | **`Target v0.1.0+`** | Lean `CUJ 1` CLI/TUI ADE (`21` crates, `L0+L1`) with signed installers and `ADEMark` receipts. Desktop, mobile, web, and IDE parity wait for later layers. | Tracked in [design/roadmap.md](./design/roadmap.md). |
 | **`License & Privacy`** | Clean-room `Apache-2.0`, zero CLA (DCO `Signed-off-by:`), zero cookies, zero third-party telemetry. Pilot inquiries: `pilots@sharbh.dev`. | [LICENSE](./LICENSE) · [SECURITY.md](./SECURITY.md) |

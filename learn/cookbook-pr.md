@@ -60,7 +60,7 @@ cargo xtask docs check
 
 ## Step 3: List Onboarding Katas
 
-Confirm all twelve offline `rustc_test` katas are registered:
+Confirm all offline `rustc_test` katas are registered:
 
 ```sh verify=cmd
 cargo xtask learn list

@@ -37,7 +37,7 @@ Every `Foundation` crate wraps behind a first-party Sharbh trait so future forks
 
 ## 3. Accepted Architecture Decision Records
 
-All major substrate decisions live as numbered records in [adr/README.md](../adr/README.md) (31 accepted ADRs at `VERSION 0.0.1`):
+All major substrate decisions live as numbered records in [adr/README.md](../adr/README.md) (37 accepted ADRs at `VERSION 0.0.1`):
 
 | Scope | Why Sharbh Chose It |
 | :--- | :--- |

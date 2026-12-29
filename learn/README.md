@@ -37,7 +37,7 @@ Choose the entry door that matches your goal today.
 | [quickstart.md](./quickstart.md) | New users and evaluators | One offline smoke command in under 5 minutes. |
 | [cookbook-wrap.md](./cookbook-wrap.md) | New users and evaluators | Run `srx doctor`, `srx demo --json`, and `srx wrap` offline. |
 | [cookbook-policy.md](./cookbook-policy.md) | Security and policy contributors | Inspect `baseline.cedar`, preview `srx init`, and verify katas offline. |
-| [cookbook-verify.md](./cookbook-verify.md) | All contributors | Verify docs, research citations, flagship budgets, and all ten katas. |
+| [cookbook-verify.md](./cookbook-verify.md) | All contributors | Verify docs, research citations, flagship budgets, and all katas. |
 | [cookbook-site.md](./cookbook-site.md) | Web and portal contributors | Verify agent sync, docs checks, and `srx-site` unit tests locally. |
 | [cookbook-pr.md](./cookbook-pr.md) | First-time contributors | Create a branch, run hooks, verify katas, and open a DCO PR in 15 minutes. |
 | [troubleshooting.md](./troubleshooting.md) | All contributors | Four-part cards for DCO hooks, `STE-001`, `SRX_NO_PREBUILT`, and macOS posture. |

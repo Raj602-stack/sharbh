@@ -19,7 +19,7 @@ diagnostics:
 * **Status:** Active
 * **Standard:** ASD-STE100 Issue 9
 
-Use this cookbook to verify documentation checks, static portal targets, and all ten onboarding katas.
+Use this cookbook to verify documentation checks, static portal targets, and all onboarding katas.
 All commands run locally with stable Rust `1.92.0+`.
 
 ## Prerequisites
@@ -53,7 +53,7 @@ cargo xtask site check
 
 ## Step 3: List Onboarding Katas
 
-Confirm all ten offline `rustc_test` katas are registered:
+Confirm all offline `rustc_test` katas are registered:
 
 ```sh verify=cmd
 cargo xtask learn list

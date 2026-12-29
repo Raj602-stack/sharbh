@@ -61,7 +61,7 @@ cargo run -p srx -- audit report
 
 ## Step 4: List Onboarding Katas
 
-List all ten offline `rustc_test` katas registered in `learn/katas.yaml`:
+List all offline `rustc_test` katas registered in `learn/katas.yaml`:
 
 ```sh verify=cmd
 cargo xtask learn list
