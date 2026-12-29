@@ -3054,6 +3054,29 @@ fn wave4t_gemini_and_bedrock_system_hoist_cache_points_and_usage() {
     assert_eq!(gu.cached_input_tokens, 80);
     assert_eq!(gu.output_tokens, 5);
 
+    // Gemini 2.5 reports reasoning in thoughtsTokenCount, billed as output tokens.
+    let g_think = parse_sse_event(
+        WireProtocol::GoogleGemini,
+        None,
+        r#"{"candidates":[{"content":{"parts":[{"text":"ok"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":5,"thoughtsTokenCount":7}}"#,
+    )
+    .unwrap_or_else(|e| panic!("gemini thinking sse: {e}"));
+    let gtu = g_think
+        .usage
+        .unwrap_or_else(|| panic!("expected gemini thinking usage"));
+    assert_eq!(gtu.output_tokens, 12);
+    let (_, g_think_ns) = parse_non_stream_response(
+        WireProtocol::GoogleGemini,
+        r#"{"candidates":[{"content":{"parts":[{"text":"ok"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":5,"thoughtsTokenCount":7}}"#,
+    )
+    .unwrap_or_else(|e| panic!("gemini thinking non-stream: {e}"));
+    assert_eq!(
+        g_think_ns
+            .unwrap_or_else(|| panic!("expected gemini thinking non-stream usage"))
+            .output_tokens,
+        12
+    );
+
     // Bedrock hoists system and adds cachePoint on system, toolConfig.tools, and messages[len-2].
     let b_body: serde_json::Value = serde_json::from_str(
         &build_provider_request_body_ext(WireProtocol::AwsBedrockConverse, &req, &extras, true)

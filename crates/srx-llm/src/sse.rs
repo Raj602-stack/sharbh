@@ -1193,7 +1193,8 @@ pub fn parse_sse_event(
                     input_tokens: json_u32(u, "promptTokenCount"),
                     cached_input_tokens: json_u32(u, "cachedContentTokenCount"),
                     cache_creation_input_tokens: 0,
-                    output_tokens: json_u32(u, "candidatesTokenCount"),
+                    output_tokens: json_u32(u, "candidatesTokenCount")
+                        .saturating_add(json_u32(u, "thoughtsTokenCount")),
                     cache_miss_reason: None,
                     estimated_usd_micros: 0,
                 });
@@ -1420,7 +1421,8 @@ pub fn parse_non_stream_response(
                 input_tokens: json_u32(u, "promptTokenCount"),
                 cached_input_tokens: json_u32(u, "cachedContentTokenCount"),
                 cache_creation_input_tokens: 0,
-                output_tokens: json_u32(u, "candidatesTokenCount"),
+                output_tokens: json_u32(u, "candidatesTokenCount")
+                    .saturating_add(json_u32(u, "thoughtsTokenCount")),
                 cache_miss_reason: None,
                 estimated_usd_micros: 0,
             });
